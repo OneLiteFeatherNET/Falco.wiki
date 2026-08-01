@@ -2,11 +2,16 @@
 
 **Question.** Should `falco-anvil`, `falco-light` and `falco-instance` be given a fluent construction
 surface — builders, terminal methods, lifecycle and observer slots — and if so, in what shape? This
-page is the investigation that precedes that decision, and **it describes no existing API.** Every
-builder, every slot, every terminal method and every lifecycle guarantee below is a proposal; none of
-it is implemented, and nothing on this page can be called against the published modules. What can be
-called today is in [Installation](Installation), [Anvil Chunk Loader](Anvil-Chunk-Loader) and
-[Light Engine](Light-Engine).
+page is the investigation that preceded that decision, and it is kept as what it was rather than
+rewritten into documentation of the result.
+
+**Read it as a record, not as a reference.** Sections 1 to 7 describe the state before any of this
+was built, and they still say "would" and "should" throughout. What was built from them is
+[#16](https://github.com/OneLiteFeatherNET/Falco/pull/16), and it departs from the page in three
+places — question 13, the mutability of the anvil builder, and step 6 of the sequence — each marked
+in a quote box where it happens. Where the page and the code disagree, the code wins. For what can
+actually be called, see [Installation](Installation),
+[Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine).
 
 **Revision 2.** The page argues throughout against a revision 1 that is not published here, and marks
 every place where revision 1 was wrong. All path:line references are relative to the repository root
@@ -65,9 +70,13 @@ the surrounding identifier is the reliable part of the reference.
 >   and none of them mentions it. **Section 7 closes that gap** and checks every sketch against the
 >   rules as they stand at `4c86c96`: one sketch fails, two are confirmed, the rest cost annotations.
 >
-> Line numbers in `FalcoInstance.java` in particular have shifted. What has **not** changed: the
-> blocker in section 1.2(f), and the light scheduler's missing unload path (section 3.2.1) — both
-> re-verified against `4c86c96`.
+> - **`1f72962` — `fix(light): forget chunks that left the instance` (#14).** Written from this page.
+>   It closes the `dirty` defect of section 3.2.1 and makes `defaultExecutor()` public, which is
+>   measure 1 of section 2.9.3. Both sections carry the correction inline. Of the plan in 3.2.1, the
+>   proposed `ChunkLightArea.remove(ChunkArea)` proved unnecessary.
+>
+> Line numbers in `FalcoInstance.java` and `ChunkLightScheduler.java` have shifted. What has **not**
+> changed: the blocker in section 1.2(f), re-verified against `1f72962`.
 
 ## Contents
 
@@ -153,9 +162,10 @@ public ChunkLightScheduler(ChunkLightService service, Executor executor, int max
 
 `maxAreaSize` and `maxCachedChunks` are both `int` and stand next to each other; swapped, it compiles
 and runs with a silent misconfiguration. Anyone who wants to change only the cache is forced to
-supply an executor — and cannot name the default one, because `defaultExecutor()` is `private static`
-(`ChunkLightScheduler.java:168`). The tests show the consequence: they repeat `16`, that is
-`DEFAULT_MAX_AREA_SIZE` (`:90`), merely to reach the executor parameter.
+supply an executor — and, when this was written, could not name the default one, because
+`defaultExecutor()` was `private static`. The tests show the consequence: they repeat `16`, that is
+`DEFAULT_MAX_AREA_SIZE`, merely to reach the executor parameter. **That half is fixed:** `1f72962`
+made the method public, so the default can be named. The swappable `int` pair remains.
 
 **(c) Scattered setters instead of one configuration phase.** `FalcoInstance` has three constructors
 (`falco-instance/src/main/java/net/onelitefeather/falco/instance/FalcoInstance.java:225`, `:237`,
@@ -216,6 +226,16 @@ this in 13 lines of prose and does without `FalcoInstance`
 `:186-190`) — both stacks therefore run on `InstanceContainer` (`DemoServer.java:155`). That is the
 single most important observation in this document: a facade that is supposed to build the "whole
 Falco stack" cannot today offer exactly the combination that would be its selling point.
+
+> **Cleared in [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16).** `setChunkLifecycle` hands
+> the two `protected` hooks to whoever owns the chunk type, so `FalcoInstance` manages any
+> `DynamicChunk`, and `FalcoLightingChunk` gained the `markLoaded`/`markUnloaded` pair that
+> `FalcoChunk` already had. Neither module learns about the other — `falco-instance` sees a
+> `Consumer<Chunk>`, `falco-light` its own class, and the cast is written by the caller — which is
+> what keeps the three isolation rules of `falco-archunit` green. Three tests in `falco-demo` run the
+> full stack; removing the `setChunkLifecycle` call from the first brings back exactly the exception
+> described above. The demo itself still runs both stacks on `InstanceContainer`, now for a different
+> reason (see the correction to step 6 in section 6).
 
 **(g) No teardown handle.** `FalcoAnvilLoader` is `AutoCloseable` (`:618`), `ChunkLightScheduler` has
 neither `close()` nor a default executor that can be shut down (`:168-179`, virtual threads without a
@@ -541,10 +561,11 @@ is two *independently* optional values, and named factories express those only t
 
 **But two individual measures from this alternative are valuable independently of the rest:**
 
-1. **`defaultExecutor()` becomes `public`.** Today `private static` (`ChunkLightScheduler.java:168`),
-   it creates a fresh virtual-thread executor bounded by a semaphore on every call (`:169-179`) —
-   so it can be published without danger. Once it is public, a caller that only wants to change the
-   cache can *name* the default instead of rebuilding it:
+1. **`defaultExecutor()` becomes `public`.** ✅ **Done in `1f72962` (#14).** It was `private static`
+   and creates a fresh virtual-thread executor bounded by a semaphore on every call — so it could be
+   published without danger, and its javadoc now states that two schedulers built from two calls do
+   not share a bound. A caller that only wants to change the cache can *name* the default instead of
+   rebuilding it:
 
    ```java
    new ChunkLightScheduler(service, ChunkLightScheduler.defaultExecutor(), ChunkLightScheduler.DEFAULT_MAX_AREA_SIZE, 512);
@@ -682,8 +703,15 @@ revision 1 had provided a `copy()`.
 
 `build()` can be called any number of times and returns an independent loader every time. Everything
 that has to exist per loader comes into being in `build()`: `regions`, `trackedChunks` (`:158-159`)
-and `saveLimit` (`:160`). The builder is mutable and **not** thread-safe; that belongs in its javadoc
-as a sentence, not in the fine print (P4).
+and `saveLimit` (`:160`).
+
+> **Corrected during implementation ([#16](https://github.com/OneLiteFeatherNET/Falco/pull/16)).**
+> This section called for a *mutable* builder here, with reuse across dimensions as the argument. The
+> argument does not hold — an immutable builder is reused identically, because `build(Path, Key)`
+> takes the values that differ per loader anyway — and the cost of following it would have been three
+> builders with two semantics: `anvilBuilder.compressionLevel(9);` would take effect while
+> `lightBuilder.maxAreaSize(4);` silently would not. The same line meaning two different things is a
+> trap, and the variant that does nothing is the one nobody notices. All three builders are immutable.
 
 #### Slot table
 
@@ -886,6 +914,21 @@ Every existing method called here is evidenced: `AnvilDiagnostics()` (`AnvilDiag
 ### 3.2 falco-light
 
 #### 3.2.1 First, because this is not a matter of style: `dirty` is never fully drained
+
+> **Fixed in `1f72962` (#14).** `compute` now drops the entries of its area whose chunk the instance
+> no longer holds, conditional on the recorded revision. Three tests pin it: a marked coordinate that
+> never had a chunk, a chunk unloaded between the mark and the pass, and a still-loaded chunk as the
+> guard. The analysis below stands as the description of what was wrong; two details of the **plan**
+> did not survive contact with the code:
+>
+> - The proposed package-private `ChunkLightArea.remove(ChunkArea)` was **not** needed.
+>   `computeIncrementally` already drops the kept light when it finds no chunk
+>   (`ChunkLightArea.java:378-386`), so a second removal would only have been a second place to keep
+>   in sync. The fix touches one file, not two.
+> - The estimate of "5 lines inside the existing `try`" held; the table below overstates the work by
+>   one row.
+>
+> The same pull request made `defaultExecutor()` public, so section 2.9.3 measure 1 is done as well.
 
 This is a defect, not a design argument, and it is larger than revision 1 described it.
 
@@ -1577,17 +1620,29 @@ no longer selectable (section 3.3). And the stack the demo expressly cannot buil
 
 **The sequence.** In this order, because every step can be signed off on its own:
 
-1. Two one-liners with no construction decision: `defaultExecutor()` becomes `public` (section 2.9.3),
-   and the `dirty` defect from section 3.2.1 is fixed (five lines, two tests, zero API).
-2. `chunkSupplier`/`chunkLoader` to `volatile` (section 6, question 3) — a correctness fix,
-   independent of everything here.
-3. `FalcoAnvilLoader.Builder` and `ChunkLightScheduler.Builder` (sections 3.1, 3.2) — purely additive,
+1. ✅ **Done in `1f72962` (#14).** Two one-liners with no construction decision: `defaultExecutor()`
+   becomes `public` (section 2.9.3), and the `dirty` defect from section 3.2.1 is fixed. It cost five
+   lines, three tests and no API change — the third test is the guard that keeps the other two
+   honest.
+2. ✅ **Done in `e45dc1e` (#11)**, before this page was written: `chunkSupplier`/`chunkLoader` to
+   `volatile` (section 6, question 3) — a correctness fix, independent of everything here.
+3. ✅ **Implemented in [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16).**
+   `FalcoAnvilLoader.Builder` and `ChunkLightScheduler.Builder` (sections 3.1, 3.2) — purely additive,
    no behaviour change.
-4. Variant (D): two methods in `falco-light`, the lifecycle configuration in `falco-instance`. From
-   here on the full stack runs, still without an instance builder.
-5. `FalcoInstance.Builder` with `shutdown(InstanceManager)` and the two terminal methods (section 3.3).
-6. The recipe above moves into the wiki page and, as a runnable variant, into `falco-demo` — with
-   which `ServerStack` can get a third entry and the note `:203-205` falls away.
+4. ✅ **Implemented in [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16).** Variant (D): two
+   methods in `falco-light`, the lifecycle configuration in `falco-instance` — as
+   `setChunkLifecycle`, exactly as this step foresaw, still without an instance builder. **From here
+   on the full stack runs**, which three tests in `falco-demo` pin down.
+5. ✅ **Implemented in [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16).**
+   `FalcoInstance.Builder` with `shutdown(InstanceManager)` and the two terminal methods
+   (section 3.3).
+6. ⚠️ **Partly, and deliberately so** ([#16](https://github.com/OneLiteFeatherNET/Falco/pull/16)).
+   The recipe is in `falco-demo` as `FalcoStackIntegrationTest`, the only place that may know all
+   three modules. `ServerStack` did **not** get a third entry: the comparison is worth something
+   only while the two servers differ in the loader and the chunk type and in nothing else, and a
+   third difference would work against its purpose. What did fall away is the claim in the note
+   `:203-205` that the combination is impossible — that was true when it was written and is not any
+   more.
 
 **What expressly does not exist.** No `Falco` singleton, no `FalcoStack`, no `FalcoWorld`, no
 `AutoCloseable`. The last is the most important of these deletions: `try-with-resources` around a
@@ -1877,6 +1932,17 @@ copy is one without a light binding — a copy goes into another instance
 All that is open is whether the type of the copy should be right.
 **Recommendation: a bugfix of its own, independent of the fluent API, before variant (D).**
 
+> **Answered, and the answer is that there is nothing to fix**
+> ([#16](https://github.com/OneLiteFeatherNET/Falco/pull/16)). The premise above is wrong on the
+> part that mattered: the copy does **not** lose its light. `DynamicChunk.copy` clones the sections
+> and the light data goes with them, so the copy carries what it was made from as a snapshot with
+> nothing updating it afterwards. Losing the *binding* is not a defect either but the only correct
+> outcome — Minestom copies a chunk into another instance, a scheduler serves exactly one, and a
+> bound copy would turn the first block change placed into it into an `IllegalStateException`. This
+> is the opposite of `FalcoChunk`, which overrides `copy` so its instance can still unload the copy;
+> the two look inconsistent and are not. A test and a paragraph in the class javadoc replace the
+> planned bugfix, so the next reader does not rediscover the difference and "fix" it away.
+
 **14. Will `FalcoInstance` ever carry a `SharedInstance`?** *(new, from section 4.3)*
 `SharedInstance` is typed against `InstanceContainer` throughout Minestom
 (`InstanceManager.java:83-87`), `README.md:22` records the boundary.
@@ -1910,6 +1976,14 @@ from ordinary slot methods. **The rule turns red.**
 
 This is a false positive in intent — a builder is documented as not thread-safe and is never shared —
 but it is a true positive in mechanism, and the mechanism is what runs in CI. Three ways out:
+
+> **Confirmed against the rule, not just read**
+> ([#16](https://github.com/OneLiteFeatherNET/Falco/pull/16)). The prediction here was checked by
+> building the light builder immutable and then changing a **single** field from `final` to mutable:
+> `sharedStateIsSafelyPublished` turns red with exactly the message derived above —
+> *"ChunkLightScheduler$Builder.skyLight is neither final nor volatile and is written outside the
+> constructor"*. One field is enough. The recommended way out was taken, and it was extended to the
+> other two builders so all three read the same way (see the correction in section 3.1).
 
 | Way out | Verdict |
 |---|---|

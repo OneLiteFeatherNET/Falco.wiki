@@ -21,7 +21,7 @@
 
 - [Rationale](Rationale) — the index for the five rationale pages
 - [Research](Research) — the index for the five investigations
-- [Research: Fluent API](Research-Fluent-API) — a proposal; describes no existing API
+- [Research: Fluent API](Research-Fluent-API) — the investigation behind the builders; a record, not a reference
 
 **Working on the build**
 

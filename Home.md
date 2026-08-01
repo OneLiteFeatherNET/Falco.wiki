@@ -67,8 +67,9 @@ and the instance, kept because each answers a question that will be asked again:
   `falco-instance` could plausibly exist, what stands in the way, and what would have to be measured
   first.
 - [Research: Fluent API](Research-Fluent-API) — whether the three modules should get a fluent
-  construction surface, what shape it would take, and the blocker that has to be cleared first.
-  Describes no existing API: everything in it is a proposal.
+  construction surface, what shape it would take, and the blocker that stopped the three from being
+  combined. Kept as the record of the investigation, with the three places marked where the
+  implementation departed from it; for what can be called, see the pages above.
 
 ## Working on the build
 
