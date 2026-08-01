@@ -60,9 +60,10 @@ the surrounding identifier is the reliable part of the reference.
 > - **`cb30cf0` — `feat(archunit): enforce the architecture rules the compiler cannot see` (#12).**
 >   A seventh module now enforces 39 rules, and `PublicApiTest` binds every proposal on this page:
 >   `@ApiStatus.Experimental` on **every** public type, `@NotNullByDefault` on the package, no
->   unreachable types in public signatures, and public classes `final` unless forced open. Each
->   builder sketched below has to satisfy all four; see [Architecture Rules](Architecture-Rules).
->   This page was written before the module existed and does not check any sketch against it.
+>   unreachable types in public signatures, and public classes `final` unless forced open; see
+>   [Architecture Rules](Architecture-Rules). Sections 1 to 6 were written before the module existed
+>   and none of them mentions it. **Section 7 closes that gap** and checks every sketch against the
+>   rules as they stand at `4c86c96`: one sketch fails, two are confirmed, the rest cost annotations.
 >
 > Line numbers in `FalcoInstance.java` in particular have shifted. What has **not** changed: the
 > blocker in section 1.2(f), and the light scheduler's missing unload path (section 3.2.1) — both
@@ -1876,7 +1877,83 @@ path is the default, not the fallback.
 
 ---
 
-## 7. Sources
+## 7. The sketches against `falco-archunit`
+
+The rest of this page was written before `cb30cf0` added `falco-archunit`. This section closes that
+gap: every type proposed above, checked against the 39 rules as they stand at `4c86c96`. One sketch
+fails, two are confirmed by rules written independently of this page, and the rest cost annotations.
+
+The five proposed types are `FalcoAnvilLoader.Builder`, `ChunkLightScheduler.Builder`,
+`ChunkLightScheduler.SkyLight`, `MinestomBlockLightSource.Overrides` and `FalcoInstance.Builder` —
+all nested, all in packages that already carry a `package-info`.
+
+### 7.1 One sketch fails: `ChunkLightScheduler.Builder`
+
+`sharedStateIsSafelyPublished` (`ConcurrencyTest.java:135`) selects a class through `SHARED_OBJECT`
+(`:78-86`), which is true of any class declaring **a field whose raw type sits in
+`java.util.concurrent`**, volatile or not. The light builder needs an `Executor` field to carry its
+`executor(Executor)` slot (section 3.2), and `java.util.concurrent.Executor` matches that predicate.
+The condition then requires every non-static field to be `final`, `volatile`, or written only from a
+constructor or an `ACC_SYNCHRONIZED` method (`:94-108`) — and a mutable builder writes its fields
+from ordinary slot methods. **The rule turns red.**
+
+This is a false positive in intent — a builder is documented as not thread-safe and is never shared —
+but it is a true positive in mechanism, and the mechanism is what runs in CI. Three ways out:
+
+| Way out | Verdict |
+|---|---|
+| Make every builder field `final`, each slot returning a new instance (or make the builder a `record`) | **Recommended.** Passes with no rule change, and P4 already asks for immutability of the result; extending it to the builder costs allocations during configuration, where nothing is hot. `record` additionally sidesteps `publicClassesAreFinal`, which exempts records |
+| Declare the fields `volatile` | Passes, but states an untruth: it advertises safe publication for an object the javadoc calls not thread-safe |
+| Narrow `SHARED_OBJECT` so a builder is not selected | Touches a rule that was red against a real defect (`FalcoInstance.chunkSupplier`) and caught it; weakening it for a convenience type is the wrong trade |
+
+The other two builders are unaffected: `FalcoAnvilLoader.Builder` carries `int`,
+`AnvilDiagnostics`, `PaletteEntryResolver` and `Consumer<Throwable>`, and `FalcoInstance.Builder`
+carries `RegistryKey`, `ChunkLoader`, `Generator`, `ChunkSupplier`, two `Consumer`s and two
+`boolean`s. `java.util.function` is not `java.util.concurrent`; neither class is selected.
+
+### 7.2 Two rules confirm decisions this page reached independently
+
+**The module isolation rules back variant (D).** `anvilIsStandalone`, `lightIsStandalone` and
+`instanceIsStandalone` (`ModuleBoundaryTest.java:96`, `:108`, `:119`) forbid any dependency between
+the three modules, and the javadoc of `isolated(...)` cites `ServerStack.java:27-40` — the very
+passage arguing why `FalcoInstance` and `FalcoLightingChunk` cannot be combined "instead of marrying
+the two modules". Variant (D) passes because the cast lives in *user* code: `falco-instance` sees
+only `Consumer<Chunk>`, `falco-light` only its own class. Variants (A) and (B) would have needed a
+type both modules name, which these rules forbid outright — a constraint section 4.2 argued to
+without knowing the rules existed.
+
+**`lightCoreKnowsNoMinestom` backs the placement of the `Overrides` helper.**
+`ForeignCouplingTest.java:86` keeps Minestom out of the light core, and
+`blockRegistryOnlyInAdapters` (`:191`) says `BlockLightSource` and `PaletteEntryResolver` "exist for
+exactly this". Section 3.2.5 moved the helper into `MinestomBlockLightSource` for the same reason,
+reached from the type system rather than from the rule.
+
+### 7.3 What the remaining rules cost
+
+| Rule | Consequence for the sketches |
+|---|---|
+| `publicApiIsMarkedExperimental` (`PublicApiTest.java:84`) | **All five types need `@ApiStatus.Experimental`.** Nested types are in scope: the rule was first red against `RegionFile.RawChunk`, a nested record (`:77-80`) |
+| `publicClassesAreFinal` (`:241`) | Both builder classes and `Overrides` must be `final` — they are not interfaces, not records, extend no Minestom type. `SkyLight` is an enum and exempt. Moot for any builder made a `record` per 7.1 |
+| `everyPublishedPackageDeclaresNullness` (`:128`) | Satisfied as long as nothing moves into a new subpackage. No sketch does |
+| `publicSignaturesStayReachable` (`:176`) | Satisfied. Every slot carries `int`, `Path`, `Key`, `Executor`, `Consumer`/`BiConsumer`, or a published Falco type. Note the stated limitation (`:170-172`): raw types only, so a `List<Internal>` would slip through — none of the sketches has one |
+| `visibleFieldsAreConstants` (`:206`) | No sketch exposes a field. Worth recording: this rule would have killed rejected alternative A independently — `public static final AnvilOptions DEFAULTS` is neither primitive nor `String` |
+| `utilityClassesHideTheirConstructor` (`:294`) | Not triggered; every builder has instance methods. It would have bound the withdrawn static `Falco`/`FalcoStack` facade |
+| `noPublicMonitor` (`ConcurrencyTest.java:154`) | No slot may be `synchronized`. Trivially met, and the immutable builder of 7.1 makes it structural |
+| `noGenericThrowables` (`ErrorHandlingTest.java:100`) | Slot validation must not construct `RuntimeException`/`Exception`/`Throwable`/`Error` directly. `IllegalArgumentException` and `IllegalStateException` are unaffected, which is what sections 3.1 and 3.2 specify |
+| `slf4jStaysOutOfThePublicApi` (`ModuleBoundaryTest.java:271`) | No slot may carry `org.slf4j.Logger`. None does; the observation slots take `Consumer`/`BiConsumer` |
+
+### 7.4 What this does not establish
+
+These are the rules as they stand at `4c86c96`, checked by reading them, not by compiling a builder
+against them. Two of the rules carry limitations their own javadoc states — `publicSignaturesStayReachable`
+compares raw types only, and `sharedStateIsSafelyPublished` sees `ACC_SYNCHRONIZED` on methods but
+never a `synchronized` block. A sketch that passes here can still be wrong in a way ArchUnit cannot
+see. The first builder written should be run against `:falco-archunit:test` before the second one is
+started.
+
+---
+
+## 8. Sources
 
 ### Web research
 
