@@ -9,10 +9,15 @@ used to live in the repository as Markdown files.
 - [Anvil Chunk Loader](Anvil-Chunk-Loader) — what the loader does, how to use it, and what it
   deliberately does not do.
 - [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
-- [Benchmarking](Benchmarking) — headline results, how to run the JMH suite, and what each benchmark
-  measures.
+- [Benchmarking](Benchmarking) — what each published table does and does not establish, how to run
+  the JMH suite, and how a third party can re-perform any of it.
 - [Project Status](Project-Status) — the state of the project: test counts, environment, decisions,
   the full measured numbers, defects found and fixed, and what is still open.
+
+**These two pages are the measured record.** Every figure quoted anywhere else in this wiki belongs
+to a table on one of them, and where the two disagree with anything printed outside the wiki, the
+table wins. What the `±` after a number means, and what it does not bound, is defined once in
+[Rationale: Measurement](Rationale-Measurement).
 
 ## Background: rationale
 
@@ -31,7 +36,7 @@ trust the code, and for whoever re-opens one of these questions later:
 Findings from the multi-agent investigations run while building the experimental Anvil chunk loader
 and the instance, kept because each answers a question that will be asked again:
 
-- [Research](Research) — overview and the recurring lesson across all four investigations.
+- [Research](Research) — overview of the five investigations and the recurring lesson across them.
 - [Research: Exception Hierarchy](Research-Exception-Hierarchy)
 - [Research: Instance Container](Research-Instance-Container)
 - [Research: Light Engine](Research-Light-Engine)

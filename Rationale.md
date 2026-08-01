@@ -4,29 +4,112 @@ Why Falco is built the way it is, and what the reasoning rests on. The rest of t
 describes what the code does; these five documents record why it was done at all, which alternatives
 were rejected and for what reason, and where the argument is weaker than the headline figures
 suggest. They are written for someone deciding whether to trust this code — and for whoever here
-proposes to re-open one of these questions in a year. Every claim in them is labelled by how it was
-established: a **measurement** naming its benchmark and conditions, a statement read from someone
-else's **source** naming the file and version, or an **argument** from the properties of the design.
-Where a limit, a defect or a case against the design exists, it is written down at the same length
-as the successes.
+proposes to re-open one of these questions in a year. Where a limit, a defect or a case against the
+design exists, it is written down at the same length as the successes.
+
+This page is the index and the rulebook. It establishes nothing itself: it carries no measured
+number, cites no source, and every fact it refers to is owned by one of the five pages below or by
+the pages they draw their tables from. If a statement here and a statement there disagree, the other
+page is the one that is right.
+
+## What a rationale page may claim, and what it may not
+
+Rationale is the easiest kind of documentation to fake, because a reason can be made to sound
+reasonable after the fact whatever it is actually resting on. The five pages below therefore label
+every assertion as one of four kinds, and no sentence mixes two:
+
+| Kind | What it must carry | How a reader checks it |
+| --- | --- | --- |
+| **Measured** | the benchmark class and method, the parameter values, the run configuration and the uncertainty — or a link to the table that carries all four | re-run the benchmark |
+| **Structural** | a named file, type, method, field or constant of Falco's own source | open the file |
+| **Third party** | the exact Minestom, Starlight or Phosphor type and member, with a file and line, at a named version, branch or tag | open that project's source at that revision |
+| **Judgement** | an explicit marker that it is one — "was rejected because", "the design assumes", "not measured here", "argued and not measured" | argue with it |
+
+Each page opens by naming the kinds it uses, and the module pages name three rather than four: they
+treat reading Falco's source and reading somebody else's as one activity, because the check a reader
+performs is the same one. The distinction that matters is preserved anyway, because a foreign source
+is never cited without its project and the revision it was read at. What no page may do is state a
+judgement in the grammar of a result, or a third-party claim without the citation that makes it
+checkable, in the same sentence that draws a conclusion from it.
+
+Three rules follow, and they are what a hostile reader should hold these pages to.
+
+**A rejected alternative must say on what basis it was rejected** — measured, reasoned from the
+source, or out of scope. A rejection with no stated basis is a rationalisation with a table around
+it, and every such row on the pages below names its basis. Where the basis is "reasoned", the row
+also says that the alternative was never built, so nobody here can say what it would have cost: a
+rejection argued from a mechanism is a good reason and a weak measurement, and it is written as the
+first rather than dressed as the second.
+
+**No rationale page is where a number is first established.** Every measured figure quoted here
+belongs to a table in [Benchmarking](Benchmarking) or [Project Status](Project-Status) and is quoted
+with its conditions or with a link to them. The single authoritative statement of what the `±` after
+a JMH mean means lives in [Rationale: Measurement](Rationale-Measurement) and is linked from
+wherever it is needed rather than restated. Every table drawn from a one-fork benchmark carries that
+limit in its own provenance line rather than in a page footer, because a disclaimer is worth
+something only where the number is.
+
+**Claims about somebody else's code carry a revision.** Minestom is read from the sources jar of
+`net.minestom:minestom:2026.06.20-26.1.2`, which is the version this repository compiles against —
+`settings.gradle.kts` declares `minestom` `withoutVersion()` and takes the version from
+`net.onelitefeather:mycelium-bom:1.7.2`, whose `dependencyManagement` pins exactly
+`2026.06.20-26.1.2`. That is a resolved version and not a pinned one: republishing the BOM changes
+the Minestom side of every comparison without any commit here. Each such claim names the file, the
+line and the member, so it can be checked in a minute and so it reads as analysis of a specific
+revision rather than as a verdict on another project. The same rule governs Starlight and Phosphor
+on [Lighting](Rationale-Lighting), with the qualification that those are cited by branch or tag
+rather than by a published artifact version, and a branch moves.
+
+Four things a rationale page may therefore not do, stated as the prohibitions they are. It may not
+introduce a factor that no table on another page carries, because a ratio quoted without its
+operands' intervals cannot be checked. It may not present an intention as an outcome — "the pipeline
+is for moving that work out of the lock" is admissible, "the pipeline removes the contention" is not,
+unless a measured claim carrying its conditions follows immediately. It may not describe another
+project's behaviour with a verdict word unless the citation travels in the same sentence. And it may
+not omit the case where Falco loses: the losing rows, the ties and the regressions are on these
+pages on purpose, and a page that has one and does not show it is wrong, not concise.
+
+## Reading order and the division of labour
+
+Read [Measurement](Rationale-Measurement) first if you intend to quote a number from any of the
+others; read the module page first if you are deciding whether to depend on a module. Each page owns
+a distinct set of claims and the others link to it rather than restating them.
 
 - [Chunk Loading](Rationale-Chunk-Loading) — Minestom already ships a working Anvil loader, so why is
   there a second one? Where the built-in parallelism is nominal rather than real, why the answer is
   a three-stage pipeline rather than a finer lock, why a failed read throws instead of reporting the
-  chunk as absent, and the cases in which the built-in loader remains the better tool.
+  chunk as absent, and the cases in which the built-in loader remains the better tool. **Owns** the
+  loader comparison, the save-stage decomposition, and everything the Anvil format itself forces.
 - [Lighting](Rationale-Lighting) — Given that Minestom computes light, and that Starlight and Phosphor
   exist, why does `falco-light` exist and why is its algorithm shaped as it is? The reason turns out
   to be structural rather than a benchmark, and most of the arguments that looked like reasons —
-  including the widely quoted Starlight factors — did not survive being checked.
+  including the widely quoted Starlight factors — did not survive being checked. **Owns** the light
+  engine comparison and every claim about Starlight and Phosphor.
 - [Instances and Chunks](Rationale-Instances-And-Chunks) — Why `falco-instance` exists although it
   claims no speed advantage over `InstanceContainer`. The four places where Minestom silently takes
   a different path for a foreign `Instance`, the chunk leak that is the whole argument for the
-  module, and the things it deliberately refuses to do.
+  module, and the things it deliberately refuses to do. **Owns** nothing measured: the module has no
+  benchmark and the page says so rather than borrowing one.
 - [Concurrency](Rationale-Concurrency) — Why the region files are guarded by a per-entry seqlock, a
   usage count and a hard refusal after `close()`, rather than by the locks a reviewer would reach
   for first. Includes the five races that would all have failed silently, a sixth that only Windows
-  could show, and why the stress tests run on platform threads.
+  could show, and why the stress tests run on platform threads. **Owns** the concurrency design and
+  the defect record; it quotes the loader tables from Chunk Loading and does not own them.
 - [Measurement](Rationale-Measurement) — Falco claims factors; why should someone who did not run the
   benchmarks believe them? How the harness is built, which parameter values were chosen and why,
   and — at greater length than the flattering parts — which numbers are thin, which must never be
-  quoted as a factor, and what it takes to re-run any of it yourself.
+  quoted as a factor, and what it takes to re-run any of it yourself. **Owns** the meaning of `±`,
+  the per-class run configurations, and the list of numbers that may not be quoted as ratios.
+
+Two of the five own no measurement. [Instances and Chunks](Rationale-Instances-And-Chunks) has no
+benchmark to own and quotes no measured table; [Concurrency](Rationale-Concurrency) reproduces the
+loader read table and points at [Chunk Loading](Rationale-Chunk-Loading) as its owner. The other
+three follow one rule about the tables they do own: a table of measured values carries its own
+provenance line directly beneath it — class and methods, parameter values, thread count, forks,
+warmup and measurement iterations, JMH version, machine, commit or the absence of a run record, and
+the one-fork clause — because that is the only place a provenance line does any work.
+
+The measured tables themselves live in [Benchmarking](Benchmarking), which also says how to re-run
+them, and in [Project Status](Project-Status), which is the working record of what was measured,
+what was investigated and refuted, and what is still open. Each of the five pages lists its own
+sources at the bottom; this page has none of its own because it makes no claim of its own.

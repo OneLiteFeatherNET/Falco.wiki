@@ -10,15 +10,35 @@ already work against a foreign instance, and the one call they skip writes a fie
 Minestom can ever read for such an instance. The batch gap that does exist is a different one, and it
 sits on the chunk, not on the instance.
 
+**Established.** Everything on this page is either a compiler outcome, a `javap` reading, a source
+sweep, or an observation from a running probe — and each is labelled. There are **no timings on this
+page at all**, which is why it is the most solidly grounded of the research documents: a compile
+error either happens or it does not, and nothing about it depends on a machine.
+
+**Open.** One inference is explicitly not an observation: that `nearbyEntitiesByChunkRange` with
+`Target.PLAYERS` behaves as the probe's `Target.ENTITIES` run did. The probe could not create a real
+`Player` without a network connection. It is reasoned from Minestom's own
+`EntityTrackerImpl.ChunkView.references()` and marked in place. Also open by design: whether the
+shared-view mechanism should be built at all — the recommendation is *not yet*, and the reason is
+maintenance cost rather than feasibility.
+
+**True at.** Written 2026-07-31, entered the repository at
+[`eee1cf2`](https://github.com/OneLiteFeatherNET/Falco/commit/eee1cf2); the section on how the batch
+light gap was actually closed was added at
+[`a83ed0b`](https://github.com/OneLiteFeatherNET/Falco/commit/a83ed0b) and describes shipped code,
+unlike the rest of the page. Against Minestom `2026.06.20-26.1.2`. The coupling table, the sealing of
+`EntityTracker`, the single reader of `lastBlockChangeTime` and the `protected` modifiers were all
+re-checked against that jar at `ca79507` and all still hold.
+
 ## How this was checked
 
 Every claim below comes from the sources of Minestom `2026.06.20-26.1.2` (sources jar from the Gradle
-cache, 1454 files) or from probe code compiled and run against the binary jar of the same version.
+cache, 1 454 files) or from probe code compiled and run against the binary jar of the same version.
 The probe lives outside the repository and is not checked in. Where something is inference rather
 than an observation, it says so.
 
 The four coupling sites named in [Research: Instance Container](Research-Instance-Container) were not taken on
-trust. A full sweep for `InstanceContainer` and `SharedInstance` across all 1454 sources produced the
+trust. A full sweep for `InstanceContainer` and `SharedInstance` across all 1 454 sources produced the
 list below. It is longer than four, and one entry is on a type nobody had looked at.
 
 | Site | Kind | Effect on `FalcoInstance` |
@@ -179,10 +199,11 @@ the `instanceof` and nothing else.
 
 ### The timestamp has exactly one reader, and it is out of reach anyway
 
-A sweep for `lastBlockChangeTime` over all 1454 sources finds it written in the `InstanceContainer`
+A sweep for `lastBlockChangeTime` over all 1 454 sources finds it written in the `InstanceContainer`
 constructor, in `UNSAFE_setBlock`, at the end of `generateChunk`, in `copy()` and in
-`refreshLastBlockChangeTime()` — and read in exactly one place: `SharedInstance.areLinked`, inside
-the branch
+`refreshLastBlockChangeTime()` — and read in exactly one place: `SharedInstance.areLinked`
+(`:157` and `:160`, the only two call sites of `getLastBlockChangeTime()` in the whole codebase,
+re-checked at `ca79507`), inside the branch
 
 ```java
 if (instance1 instanceof InstanceContainer container1 && instance2 instanceof InstanceContainer container2) {
@@ -338,3 +359,33 @@ Point 2 is the only one with a deprecation. Nobody loses behaviour: an `Instance
 doing exactly what it does now, because it is an `Instance` and the state simply moved one level up.
 
 Points 1–5 are a self-contained pull request; 6 and 7 can be separate issues.
+
+## References
+
+Minestom `2026.06.20-26.1.2`, sources jar from the Gradle cache, all re-checked at `ca79507`:
+
+- `instance/SharedInstance.java:21-26` (the `InstanceContainer` field and constructor), `:143`,
+  `:145`, `:154` (the `areLinked` branches), `:157`, `:160` (the only readers of
+  `getLastBlockChangeTime()`).
+- `instance/InstanceContainer.java:94` (the field), `:578` (`protected addSharedInstance`), `:622`
+  (the getter).
+- `instance/InstanceManager.java:38-39` (the `registerInstance` guard), `:98` and `:82`
+  (`createSharedInstance` / `registerSharedInstance`), `:121` (the `unregisterInstance` branch).
+- `instance/Chunk.java:74` (the viewer list), `:284-298` (`addViewer` / `removeViewer` /
+  `getViewers`, public and non-final), `:266-268` (`isLoaded`), `:273` (`protected onLoad`), `:308`
+  (`protected unload`).
+- `instance/EntityTracker.java:24` — `public sealed interface EntityTracker permits
+  EntityTrackerImpl`.
+- `instance/batch/ChunkBatch.java:235` and `instance/batch/AbsoluteBlockBatch.java:144` — the two
+  guarded `refreshLastBlockChangeTime()` calls, both carrying Minestom's own
+  `// FIXME: put method in Instance instead`.
+
+Falco: [`FalcoChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-instance/src/main/java/net/onelitefeather/falco/instance/FalcoChunk.java)
+and [`FalcoLightingChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-light/src/main/java/net/onelitefeather/falco/light/FalcoLightingChunk.java)
+— the two chunk types the last two sections turn on.
+
+Related pages: the coupling sites this sweep extended are introduced in [Research: Instance
+Container](Research-Instance-Container); why `falco-instance` refuses what it refuses is in
+[Rationale: Instances and Chunks](Rationale-Instances-And-Chunks); the exclusivity between
+`FalcoInstance` and `FalcoLightingChunk`, and a way out of it, are in [Instance
+Performance](Instance-Performance-Research).

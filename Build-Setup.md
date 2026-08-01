@@ -1,30 +1,71 @@
-This page explains how Falco's Gradle build is put together: what the root project is for, how the
-modules relate to each other, and why the `falco-bom` module needs special handling throughout the
-build files. For version and release mechanics, see [Versioning and Releases](Versioning-and-Releases).
-For how the published artefacts reach a repository, see [Publishing](Publishing).
+# Build setup
+
+How Falco's Gradle build is put together: what the root project is for, which plugin each module
+gets and from where, and why `falco-bom` needs an exception in nearly every block. This page covers
+the build wiring only — version and release mechanics are in [Versioning and
+Releases](Versioning-and-Releases), the publishing configuration in [Publishing](Publishing), and
+dependency resolution in [Dependency Management](Dependency-Management). It is written for someone
+about to change a build file, not for someone consuming the library.
+
+Everything below is checkable in four files:
+[`build.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/build.gradle.kts),
+[`settings.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/settings.gradle.kts),
+[`gradle.properties`](https://github.com/OneLiteFeatherNET/Falco/blob/main/gradle.properties) and
+the six module scripts. Gradle itself is pinned by the wrapper at `9.6.1`, in
+[`gradle/wrapper/gradle-wrapper.properties`](https://github.com/OneLiteFeatherNET/Falco/blob/main/gradle/wrapper/gradle-wrapper.properties),
+so `./gradlew` is the only supported way to run any of it.
 
 ## The root project has no sources
 
-`build.gradle.kts` at the repository root applies no plugins of its own and carries no sources. This
-is deliberate: the root project exists only to hold the shared version and the configuration that
-every module inherits. Applying `java-library` there would create an empty, publishable `falco`
+`build.gradle.kts` at the repository root has no `plugins { }` block at all and carries no sources.
+This is deliberate: the root project exists only to hold the shared version and the configuration
+that every module inherits. Applying `java-library` there would create an empty, publishable `falco`
 artefact next to the real ones, which nobody wants to consume.
 
 ## Modules
 
-| Module | Published | Kind |
+| Module | Published | Plugins, and where they are applied |
 | --- | --- | --- |
-| `falco-anvil` | yes | `java-library` |
-| `falco-light` | yes | `java-library` |
-| `falco-instance` | yes | `java-library` |
-| `falco-bom` | yes | `java-platform` |
-| `falco-benchmarks` | no | `java-library` + `jmh` |
-| `falco-demo` | no | `java-library` |
+| `falco-anvil` | yes | `java-library`, `jacoco`, `maven-publish` — all from the root |
+| `falco-light` | yes | `java-library`, `jacoco`, `maven-publish` — all from the root |
+| `falco-instance` | yes | `java-library`, `jacoco`, `maven-publish` — all from the root |
+| `falco-bom` | yes | `java-platform`, `maven-publish` — both from the root |
+| `falco-benchmarks` | no | `java-library`, `jacoco` from the root; `me.champeau.jmh` from its own script |
+| `falco-demo` | no | `java-library`, `jacoco` from the root |
 
 `falco-anvil`, `falco-light` and `falco-instance` are the three library modules the project actually
 ships. `falco-bom` is a Maven BOM pinning those three to one version (see
 [Publishing](Publishing)). `falco-benchmarks` and `falco-demo` are tooling modules that are never
 published — see [Benchmarks and Demo](Benchmarks-and-Demo).
+
+`falco-benchmarks/build.gradle.kts` holds the only `plugins { }` block in the repository, a single
+`alias(libs.plugins.jmh)`. Every other plugin in the table is applied imperatively from the root, so
+the six module scripts contain dependencies, a `description`, and — in `falco-benchmarks` and
+`falco-demo` — task wiring, and nothing else.
+
+## One toolchain, one release target
+
+```kotlin
+extensions.configure<JavaPluginExtension> {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release.set(25)
+}
+```
+
+Both settings are declared in the root build and reach every module except `falco-bom`. They answer
+two different questions: the toolchain decides which JDK compiles, tests and runs, while
+`options.release` decides which class file version and which JDK API surface the compiler will
+accept. Stating both keeps the two decoupled — raising the toolchain to a newer JDK later still
+produces artefacts a Java 25 runtime can load, and a call into an API added after 25 fails at
+compile time rather than at a consumer's startup. Continuous integration asks for the same version
+explicitly: `.github/workflows/build-pr.yml` passes `java-version: "25"` and
+`java-distribution: "temurin"` to the shared build workflow.
 
 ## Applying plugins: why `falco-bom` is special-cased
 
@@ -56,12 +97,12 @@ project(":falco-bom") {
 }
 ```
 
-This is not a style choice but an evaluation-order requirement. A subproject's own build script only
-runs after the root project's. If `java-platform` were applied inside `falco-bom/build.gradle.kts`
-instead, the `javaPlatform` software component it registers would not exist yet by the time the root
-script's publishing block (further down the same file) reaches for `components["javaPlatform"]` — the
-root script is still the one running at that point, and it needs the plugin already active to see the
-component it registers.
+This is not a style choice but an evaluation-order requirement. A `project(":falco-bom") { }` block
+in the root script runs while the root project is being configured, which is before
+`falco-bom/build.gradle.kts` is evaluated at all. If `java-platform` were applied in the module's own
+script instead, the `javaPlatform` software component it registers would not exist yet by the time
+the root script's publishing block — further down the same file, and therefore still part of the
+root project's configuration — calls `from(components["javaPlatform"])`.
 
 ## Group and version apply to every subproject, including `falco-bom`
 
@@ -79,8 +120,28 @@ This assignment sits outside the `java-library` configuration block precisely so
 
 ## No repositories are declared per-project
 
-None of the module build files declares a `repositories { }` block. Repositories come exclusively
-from `dependencyResolutionManagement` in `settings.gradle.kts`. A project-level `repositories` block
-would take precedence over that central declaration, which would silently drop the OneLiteFeather
-repository that Minestom, Cyano, and the mycelium BOM are resolved from. See [Dependency
-Management](Dependency-Management) for what lives in that block.
+None of the six module build files declares a `repositories { }` block. Repositories come
+exclusively from `dependencyResolutionManagement` in `settings.gradle.kts`, and that file does not
+set `repositoriesMode`, so Gradle's default `RepositoriesMode.PREFER_PROJECT` applies: the moment a
+module declared its own block, that block would win and the settings-level declaration would be
+ignored for that module — silently dropping the OneLiteFeather repository that Minestom, Cyano and
+the mycelium BOM are resolved from. See [Dependency Management](Dependency-Management) for what
+lives in that block.
+
+## Build-wide Gradle settings
+
+`gradle.properties` configures how a build runs rather than what it produces:
+
+```properties
+org.gradle.caching=false
+org.gradle.parallel=true
+org.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8
+```
+
+`org.gradle.parallel=true` lets Gradle execute independent modules at the same time, so one
+`./gradlew build` runs several test JVMs alongside each other — which is why the test heap is pinned
+rather than left to the default. The `jvmargs` line sizes the Gradle daemon, not those test JVMs;
+each test JVM is a separate process and gets its heap from the `Test` task configuration. The build
+cache is off, so a task's result is never restored from a previous build's output. How to reproduce
+a test run, what the `-Werror` doclint policy enforces, and where the test heap is set are in
+[Testing and Javadoc](Testing-and-Javadoc).

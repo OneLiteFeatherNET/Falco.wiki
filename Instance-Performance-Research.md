@@ -1,15 +1,47 @@
-How to make `falco-instance` faster and more parallel than Minestom's `InstanceContainer` — and what
-stands in the way. Research carried out on 2026-08-01 against Minestom `2026.06.20-26.1.2` (the
-version `mycelium-bom` 1.7.2 pins) and Falco at `0.3.0`.
+# Research: could `falco-instance` be faster, and how would anyone know?
 
-> **Nothing in this document is measured.** There is no instance benchmark in the repository. Every
-> performance figure below is an estimate, and every estimate is marked as one. [What has to be built
-> first](#what-has-to-be-measured-first) says so concretely. The repository itself claims no speed
-> advantage today (`README.md`, `docs/rationale/instances-and-chunks.md`), and a report asserting one
-> would be rejected by this project's own rules (`docs/benchmarks.md`).
+**Question.** Is there anywhere a speed or parallelism advantage over Minestom's `InstanceContainer`
+could exist for `falco-instance`, what stands in the way, and what would have to be built and
+measured before anyone could say? This page is a **hypothesis catalogue**. It is for whoever picks up
+that work; it is not for anyone deciding whether to use the module, because it establishes nothing
+about how fast the module is.
 
-Line references to Minestom sources are prefixed `MS:`. They are accurate for `26.1.2` and shift by a
-few lines on other versions.
+> **This page contains no performance result, and none may be quoted from it.**
+>
+> The repository's position on `falco-instance` is, in the words of the
+> [README](https://github.com/OneLiteFeatherNET/Falco#readme): **"No speed gain is claimed and none
+> is measured"**. [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) says the same,
+> and **this document does not change it.** There is no instance benchmark in the repository at all:
+> `falco-benchmarks/build.gradle.kts` declares `jmhImplementation(project(":falco-anvil"))` and
+> `jmhImplementation(project(":falco-light"))` and nothing for `falco-instance`.
+>
+> Every "gain" below is a **conjecture about an unmeasured quantity**, marked `(estimated)` where it
+> is quantitative and named as a mechanism where it is not. Several of them stand next to a cost item
+> that is out of reach entirely, and could be invisible against it. Nothing here has been implemented
+> either — the measures are proposals, not a changelog.
+>
+> A sentence lifted from this page and presented as a Falco performance claim would be a
+> misrepresentation of the page as well as of the project.
+
+**Method.** Four independent source analyses by agents, reading `falco-instance` and the Minestom
+sources at `2026.06.20-26.1.2` (the version `mycelium-bom` 1.7.2 resolves to). No code was written,
+no benchmark was run, and no profiler was attached. Where the analyses disagreed with each other or
+with the repository's own documentation, the source decides and the disagreement is recorded.
+
+**Established.** Three framing facts that decide where a gain can exist at all: the default server
+processes all player-driven block writes on one thread; the work item the analyses judged largest per
+write lives in a type that cannot be replaced from outside Minestom; and one proposal the analyses
+ranked as cheap and low-risk would silently break the module's core guarantee. Two correctness
+findings that hold regardless of performance. Five documentation defects, all in Falco's own text —
+four in Javadoc, one in the wiki.
+
+**Open.** Everything else, and that is most of the page. See [Open
+questions](#open-questions) for the list the investigation itself refuses to answer.
+
+**True at.** Carried out 2026-08-01 against Falco `0.3.0` and Minestom `2026.06.20-26.1.2`. Line
+references into `falco-instance` were re-checked at `ca79507` and hold. Line references to Minestom
+sources are prefixed `MS:`; they are accurate for `26.1.2` and shift by a few lines on other
+versions.
 
 ## The short answer
 
@@ -17,16 +49,21 @@ few lines on other versions.
    `ServerFlag.DISPATCHER_THREADS` defaults to 1 (`MS:ServerFlag.java:20`), and player packets are
    processed inside the entity tick (`MS:entity/Player.java:378-380`). Falco's finer lock granularity
    is invisible there.
-2. **The four most expensive items in the block-write and chunk-streaming path lie outside what any
-   `Instance` implementation controls** — the per-packet viewer scan
+2. **The four items the analyses judged largest in the block-write and chunk-streaming path lie
+   outside what any `Instance` implementation controls** — the per-packet viewer scan
    (`MS:instance/EntityTrackerImpl.java:320-352`), palette writes, chunk packet serialisation, and the
-   absence of batching. Swapping the instance addresses none of them.
-3. What *is* in reach: bounding the unbounded thread fan-out on load and generate, pulling foreign
-   code out of the chunk write lock, moving expensive work off the tick thread onto the load thread,
-   and removing a few shared write cells.
-4. The one proposal with plausibly visible tick-time impact depends on (3c) and is currently blocked
-   by a type check (`FalcoInstance.java:690-695`) — for which there is a way out that none of the
-   source analyses found ([B3](#b3--dissolve-the-falcoinstance--falcolightingchunk-exclusivity)).
+   absence of batching. Swapping the instance addresses none of them. That they are out of reach is
+   structural and checkable; that they are the largest is a judgement from reading the code, not a
+   profile.
+3. What is structurally *in reach* — which is not the same as what would be visible: bounding the
+   unbounded thread fan-out on load and generate, pulling foreign code out of the chunk write lock,
+   moving expensive work off the tick thread onto the load thread, and removing a few shared write
+   cells. Whether any of them changes a number nobody has measured.
+4. The one proposal the analyses rated as the most plausible candidate for visible tick-time impact —
+   moving work off the tick thread onto the load thread — is currently blocked by a type check
+   (`FalcoInstance.java:690-695`), for which there is a way out that none of the source analyses found
+   ([B3](#b3--dissolve-the-falcoinstance--falcolightingchunk-exclusivity)). "Most plausible candidate"
+   is a ranking among conjectures, not a prediction.
 5. A result of "the advantage only exists in a configuration almost nobody runs" would not be a
    failure. It would be the first defensible statement on the question at all.
 
@@ -48,17 +85,22 @@ The finer lock only pays off when either `-Dminestom.dispatcher-threads` is rais
 writes from its own threads (world generation, schematics, minigame arenas). **Both belong in any
 claim of an advantage**, and both must appear as parameters in a benchmark.
 
-### The most expensive item per block write is out of reach
+### The largest work item per block write is out of reach
+
+The *structure* below is read from the source; the judgement that it is the largest item is the
+analyses' own and is not measured.
 
 `MS:instance/EntityTrackerImpl.java:337-352`: `ChunkView.SetImpl` calls `references()` on every
 `iterator()`, `size()` and `forEach()` (`:320-330`), which allocates an `Int2ObjectOpenHashMap` and
 walks `nearbyEntitiesByChunkRange` across `(2·8+1)² = 289` chunks at the default view distance
 (`MS:ServerFlag.java:17`). There is no cache. Every `chunk.sendPacketToViewers(...)`
 (`FalcoInstance.java:445`, `:449`) triggers it. The `EntityTracker` is created privately in
-`MS:instance/Instance.java:116` and cannot be replaced.
+`MS:instance/Instance.java:116` and, being a sealed interface, cannot be replaced from outside
+Minestom either.
 
 Any micro-allocation optimisation in the write path stands next to this item. Without measurement it
-cannot be claimed that one is even visible.
+cannot be claimed that one is even visible — which is the reason several proposals below sit in
+Tier B rather than Tier A.
 
 ## Two correctness findings that matter regardless of performance
 
@@ -139,8 +181,8 @@ Without this section the rest is opinion. Four building blocks, in this order.
 - `falco-benchmarks/build.gradle.kts` needs `jmhImplementation(project(":falco-instance"))`. It is
   absent today; the benchmark module knows `falco-anvil` and `falco-light` only.
 - `benchmark/support/MemoryChunkLoader` — a heap-backed `ChunkLoader`, so a load benchmark measures the
-  instance and not the page cache (`docs/benchmarks.md` describes this trap for the region file
-  benchmark). Model: the `BarrierLoader` in `FalcoInstanceLoadRaceTest`.
+  instance and not the page cache ([Benchmarking](Benchmarking) describes this trap for the region
+  file benchmark). Model: the `BarrierLoader` in `FalcoInstanceLoadRaceTest`.
 - `benchmark/support/InstanceFixtures` — builds `FalcoInstance` **and** `InstanceContainer` with the
   *same* `ChunkSupplier` (`FalcoChunk::new`) and the same loader. Otherwise two chunk types are
   compared along with the instances. Model: `ChunkSaveComparisonBenchmark`.
@@ -157,8 +199,9 @@ apply here.
 `ConcurrentHashMap<Long,Chunk>` against `Long2ObjectSyncMap<Chunk>`, in isolation, no server. Cheapest
 first. `@Param loadedChunks = {64, 256, 1024, 4096}` (sync map promotion is O(n)), thread count via
 `-t`, `@BenchmarkMode({AverageTime, SampleTime})`, always with `-prof gc`. This settles the boxing
-question that `docs/rationale/instances-and-chunks.md` leaves open. It measures `chunks` only —
-for `loadingChunks` the question is already decided in the negative, see above.
+question that [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) leaves open. It
+measures `chunks` only — for `loadingChunks` the question is already decided in the negative, see
+above.
 
 ### M2 — `BlockWriteComparisonBenchmark`
 
@@ -180,9 +223,16 @@ and "cores = m" stated next to it.
 
 `.falcoLoad` / `.minestomLoad` plus a load-unload cycle over the `MemoryChunkLoader`. The cycle is the
 more important case because it produces the map writes. Then a documented run recipe `-t 1,2,4,8` —
-the *shape* of the curve is the statement, not any single point. `README.md` is the lesson: the same
-code yields three entirely different conclusions at 1, 4 and 8 threads, and the 8-thread row has an
-error margin four times its mean, making it unusable.
+the *shape* of the curve is the statement, not any single point.
+
+The loader's own contention series is the lesson, and it cuts two ways. The same code produces
+different-looking rows at 1, 2, 4 and 8 threads — but only the two-thread row survives the project's
+own significance rules. At one thread the two intervals overlap and no ordering is resolvable; at
+four and at eight threads Minestom's interval half-width exceeds its mean (`11 021 ± 16 470` and
+`530 905 ± 1 928 261` µs/op), so those rows carry no factor at any precision and are evidence of lost
+*predictability*, not of a ratio. An instance series has to be read the same way from the start. The
+rows, their intervals and the rule that disqualifies them are in
+[Rationale: Measurement](Rationale-Measurement).
 
 ### M4 — percentiles instead of means
 
@@ -198,13 +248,16 @@ optionally a `--stack=falco-instance` mode in `falco-demo`. Today *both* demo st
 [B3](#b3--dissolve-the-falcoinstance--falcolightingchunk-exclusivity). A load test without prior micro
 figures shows only *that* something differs, not *why*.
 
-**Honest expected outcome, marked as an estimate:** with one dispatcher thread M2 will probably show no
-delta; with four or more and `DISJOINT`, a clear one. `README.md` shows the same pattern for the
-loader — 1.14× slower single-threaded, inverting from two threads on.
+**Honest expected outcome, and it is a guess, not a forecast from data:** with one dispatcher thread
+M2 will probably show no delta; with four or more and `DISJOINT`, the analyses expect one, and none
+of them can say how large. The loader shows a shape of that kind — level on one thread, ahead on two
+— but the loader is a different component with its own measured table, and it constrains what to
+expect here only by analogy. Recording the guess in advance is the point: an expectation written down
+before the benchmark exists is falsifiable, and one written afterwards is not.
 
 ## Measures
 
-### Tier A — worth doing now, clear gain, manageable risk
+### Tier A — worth doing now: the mechanism is clear even though the gain is unmeasured
 
 #### A1 — bound chunk loading and generation
 
@@ -224,9 +277,10 @@ its virtual thread. Acquiring the permit before the `join()` makes a waiting thr
 waiting for another thread that needs one: self-deadlock under saturating fan-out. **The permit must be
 acquired after the `join()`.**
 
-The contradiction this resolves is stated in the repository itself: `STATUS.md:253` warns against
-exactly this pattern, and `FalcoInstance.java:566` is the only place in the repository that does not
-follow the advice.
+The contradiction this resolves is stated in the repository itself: [Project
+Status](Project-Status) records that file I/O does not unmount a virtual thread from its carrier
+(JEP 444), so unbounded virtual threads over file work do not scale and must be bounded —
+and `FalcoInstance.java:566` is the only place in the repository that does not follow that advice.
 
 #### A2 — pull the placement rule out of the chunk write lock
 
@@ -305,7 +359,7 @@ premise again. Two of the four source analyses went wrong on exactly these lines
 |---|---|
 | `FalcoInstance.java:150-155` | "copy-on-write map" — it is a `sync.Map` port with a lock-free, unboxed read path. The stated reason for choosing `ConcurrentHashMap` does not hold. |
 | `FalcoInstance.java:441-442` | promises freedom from the two-chunk lock shape but delivers it only for neighbour updates; rule and handler run under the lock. |
-| `docs/rationale/instances-and-chunks.md:336-337` | "`generateChunk` always throws" — stale; the generator path is implemented (`:840-858`, `:875-895`, `:922-953`) and tested. |
+| [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks), *What this module deliberately does not attempt* | "`generateChunk` always throws" — stale; at `ca79507` `setGenerator` stores the generator, `generator()` returns it and `generateChunk` runs it (`:840-858`, `:875-895`, `:922-953`), and it is tested. The README says the same thing in one place and the opposite in another. |
 | `FalcoChunk.java:126` | copies `tickableMap`, which `MS:instance/DynamicChunk.java:236-241` does not — a silent correction of a Minestom defect, documented nowhere. |
 | `FalcoInstance.java:174` | should record that `loadingChunks` is *not* interchangeable with a map whose `compute` is CAS-based. |
 
@@ -340,11 +394,15 @@ solution the first light pass discards the work immediately (`FalcoLightingChunk
 
 `#requireFalcoChunk` (`:690-695`) demands the *class* `FalcoChunk`; `FalcoLightingChunk.java:80` is
 `extends DynamicChunk implements LightUpdateAware`. The combination fails on the first chunk load.
-`STATUS.md:144-152` records this and offers only "a chunk that is both", which means a module dependency
+[Project Status](Project-Status) records this under *Two things this project ships that cannot be
+used together* and offers only "a chunk that is both", which means a module dependency
 `falco-light → falco-instance` and gives up the documented independence of the modules.
 
 **The way out none of the source analyses found:** `Chunk#onLoad()` and `Chunk#unload()` are `protected`
-(`MS:instance/Chunk.java:273`, `:308`) — *any subclass in any package may call them on `this`*.
+(`MS:instance/Chunk.java:273`, `:308`, re-checked at `ca79507`) — *any subclass in any package may
+call them on `this`*. [Project Status](Project-Status) calls these two hooks package-private, which is
+the premise that made the exclusivity look unavoidable; they are not, and correcting that is what
+opens this route.
 `FalcoLightingChunk` already overrides `onLoad` (`:145`). So it suffices to publish an interface in
 `falco-instance` (working name `ManagedChunk`, with `markLoaded()`/`markUnloaded()`), have `FalcoChunk`
 implement it, and have `requireFalcoChunk` check for it. Since `writeBlock` also needs the six-argument
@@ -381,9 +439,10 @@ discards the packet.
 *Depends on:* B3 mandatory, B2 sensibly together.
 
 ***The highest risk in this catalogue, and the repository already names it.***
-`docs/rationale/concurrency.md:327-336` records as an open issue that two threads lighting overlapping
-3×3 neighbourhoods can commit a result from an already-stale reading — "showing up as a seam, not as an
-error". Lighting an unpublished chunk while its neighbours load in parallel sharpens exactly that case.
+[Rationale: Concurrency](Rationale-Concurrency) records as an open issue that two threads lighting
+overlapping 3×3 neighbourhoods can commit a result from an already-stale reading, "which shows up as a
+seam rather than as an error". Lighting an unpublished chunk while its neighbours load in parallel
+sharpens exactly that case.
 **Without a position reservation through the scheduler's `inFlight` set this measure produces visible
 light seams. Do not implement it without that safeguard.**
 
@@ -425,8 +484,10 @@ Ideas that sound plausible but do not hold here.
    research produced, and it was labelled effort "S", risk "low".
 2. **Rebuilding the chunk map before measuring it.** Three of four analyses ranked `Long` boxing first
    or second. `MS:utils/chunk/ChunkCache.java:31-36` bypasses the lookup entirely under locality, and
-   escape analysis may eliminate the boxing. `docs/rationale/instances-and-chunks.md:325` discards the
-   only number ever quoted as non-reproducible. → M1 first.
+   escape analysis may eliminate the boxing. [Rationale: Instances and
+   Chunks](Rationale-Instances-And-Chunks) discards the only number ever quoted for this — the 19.8×
+   from [Research: Instance Container](Research-Instance-Container) — as non-reproducible. → M1
+   first.
 3. **Hoping for more parallelism in the tick.** Ticking does not happen in the instance, and the tick
    barrier (`MS:ServerProcessImpl.java:318`) prevents any overlap. Tick time is a *control* metric for
    this module ("does not get worse"), not one where an advantage is expected. Presenting it as
@@ -453,9 +514,12 @@ artefacts); `ScopedValue` (there is no `ThreadLocal` to replace — zero hits); 
 
 ## Open questions
 
-Not verifiable from the code, marked as estimates:
+Not verifiable from the code. The first entry is not one item among six — it is the state of the
+whole document.
 
-- **Every performance gain in this document.** There is no instance benchmark.
+- **Every performance gain in this document, without exception.** There is no instance benchmark.
+  Not one figure, ranking, tier or "gain" line on this page rests on a measurement, and no amount of
+  source reading can supply one.
 - Whether a shipped vanilla `BlockPlacementRule` or `BlockHandler` reads the world, making the deadlock
   shape reachable.
 - Whether the `Long` boxing in `chunks.get(index)` survives escape analysis.
@@ -465,7 +529,9 @@ Not verifiable from the code, marked as estimates:
 
 Not examined: `falco-light` beyond `FalcoLightingChunk` and the scheduler's semaphore lines;
 `falco-anvil` beyond its semaphore and `supportsParallel*` lines; the `falco-instance` test classes
-(taken from the source analyses); `docs/benchmarks.md` and `STATUS.md` only by targeted grep.
+(taken from the source analyses). The benchmark and status documentation was read only by targeted
+grep — at the time of the investigation those still lived in the repository as `docs/benchmarks.md`
+and `STATUS.md`; they are now [Benchmarking](Benchmarking) and [Project Status](Project-Status).
 
 ## Suggested order
 
@@ -479,3 +545,25 @@ Not examined: `falco-light` beyond `FalcoLightingChunk` and the scheduler's sema
    only with the neighbourhood safeguard.
 7. **B1** and **B5** only if M1 and M2 justify them.
 8. **B6** when convenient, together with the missing test.
+
+Step 4 is the load-bearing one. Everything before it is a correctness or documentation fix that
+stands on its own; everything after it is conditional on numbers that do not exist yet. Until M0–M2
+are built, the honest statement about this module's speed remains the one the repository already
+makes: **no speed gain is claimed and none is measured.**
+
+## References
+
+- [`FalcoInstance`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-instance/src/main/java/net/onelitefeather/falco/instance/FalcoInstance.java),
+  [`FalcoChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-instance/src/main/java/net/onelitefeather/falco/instance/FalcoChunk.java),
+  [`FalcoLightingChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-light/src/main/java/net/onelitefeather/falco/light/FalcoLightingChunk.java)
+  — every bare `:nnn` reference on this page is into `FalcoInstance` unless another file is named.
+  Re-checked at `ca79507`.
+- Minestom `2026.06.20-26.1.2` — every `MS:` reference, relative to `net/minestom/server/`.
+- `space.vectrix.flare:flare-fastutil:2.0.1`, `Long2ObjectSyncMapImpl.java:251`, `:487-495`,
+  `:576-585` — the CAS `compute` that makes the `loadingChunks` swap unsafe.
+- What the module is and what it refuses to do: [Rationale: Instances and
+  Chunks](Rationale-Instances-And-Chunks). Why the instance was built at all, and the dispatcher
+  finding this page starts from: [Research: Instance Container](Research-Instance-Container).
+- What a Falco benchmark has to carry before its number means anything:
+  [Rationale: Measurement](Rationale-Measurement). How to run the existing suite:
+  [Benchmarking](Benchmarking).

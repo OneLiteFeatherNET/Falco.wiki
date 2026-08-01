@@ -8,7 +8,15 @@ freshly generated chunk, and that need to keep serving worlds containing blocks 
 server does not know. It is not a general world-management layer: it handles the `region/`
 directory of a single dimension and nothing else (see
 [What this loader does NOT do](#what-this-loader-does-not-do)). All references in this document
-point at the sources of this repository and at Minestom `2026.06.20-26.1.2`.
+point at the sources of this repository and at Minestom `2026.06.20-26.1.2`. It is written for
+someone deciding whether to adopt the loader and for someone reviewing the claims made for it; it is
+not an API reference, which is what the Javadoc is for.
+
+> **Read this before quoting a number.** Every figure on this page comes from a JMH benchmark run on
+> *one* machine, on *one* JVM, under *one* load, and none of them is an absolute statement about
+> chunk loading. How the numbers were produced is in [Benchmarking](Benchmarking); why they are
+> believable and what they do not license is in [Rationale: Measurement](Rationale-Measurement),
+> which also carries the one definition of what the `±` means.
 
 ## Status
 
@@ -74,8 +82,8 @@ writes the summary line
 ([`FalcoAnvilLoader#close`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
 [`FalcoAnvilLoader#logSummary`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
 Call it on server shutdown. During operation a region file is closed on its own once the last chunk
-this loader read from it has been unloaded, and the number of simultaneously open files is capped by
-`DEFAULT_OPEN_REGION_LIMIT` (64, configurable through the three-argument constructor).
+this loader read from it has been unloaded, and the number of region files held in the cache is
+capped by `DEFAULT_OPEN_REGION_LIMIT` (64, configurable through the three-argument constructor).
 
 A region file is never closed while a thread is reading from or writing to it. Every access
 registers itself on the cached handle first; an unload, an eviction or `close()` only drops the
@@ -93,55 +101,61 @@ past that check and reaches the region cache during the close either finds its h
 and finishes normally, or is refused the same way — it can never publish a handle that nothing
 closes again.
 
-### Through the map provider of Aves
+### Through a map provider
 
-[Aves](https://github.com/OneLiteFeatherNET/Aves) knows nothing about this library, and this library
-knows nothing about Falco. The two meet at `ChunkLoaderFactory`, which Falco declares as a functional
-interface — the provider asks for a `ChunkLoader` and does not care where it comes from.
-`AbstractMapProvider` keeps the Minestom loader as its default, so an existing provider is
-unaffected until it passes a factory to the four-argument `registerInstance` overload:
+<!-- TODO(maintainer): this section previously documented an Aves integration built on a
+     `ChunkLoaderFactory` functional interface and a four-argument
+     `AbstractMapProvider#registerInstance` overload. Neither exists. `ChunkLoaderFactory` appears in
+     no .java file in this repository and in no commit of its history (`git log --all -S`), Falco
+     declares no dependency on Aves in any build file, and `net.theevilreaper.aves.map.provider
+     .AbstractMapProvider` at Aves 1.16.0 declares only the two- and three-argument overloads. The
+     section below states what is true today. Restore the factory prose once the interface is
+     actually shipped, on either side. -->
+
+`FalcoAnvilLoader` is a plain `net.minestom.server.instance.ChunkLoader`, so anything that already
+accepts one takes it without knowing this library exists. The two places a map provider can hand it
+over are the ones Minestom offers to every loader — the constructor argument of
+`InstanceManager#createInstanceContainer(RegistryKey<DimensionType>, ChunkLoader)` and
+`InstanceContainer#setChunkLoader(ChunkLoader)`:
 
 ```java
+import net.kyori.adventure.key.Key;
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.instance.ChunkLoader;
 import net.minestom.server.instance.InstanceContainer;
+import net.minestom.server.registry.RegistryKey;
 import net.minestom.server.world.DimensionType;
 import net.onelitefeather.falco.anvil.FalcoAnvilLoader;
-import net.theevilreaper.aves.file.FileHandler;
-import net.theevilreaper.aves.map.BaseMap;
-import net.theevilreaper.aves.map.MapEntry;
-import net.theevilreaper.aves.map.provider.AbstractMapProvider;
-import net.theevilreaper.aves.util.functional.PathFilter;
 
 import java.nio.file.Path;
 
-public final class LobbyMapProvider extends AbstractMapProvider {
+public final class MapLoaders {
 
-    public LobbyMapProvider(FileHandler fileHandler, PathFilter<MapEntry> mapFilter) {
-        super(fileHandler, mapFilter);
-    }
+    public static InstanceContainer open(Path worldRoot, RegistryKey<DimensionType> dimensionKey) {
+        Key dimension = dimensionKey.key();
+        ChunkLoader loader = new FalcoAnvilLoader(worldRoot, dimension);
 
-    public void register(InstanceContainer instance, MapEntry mapEntry) {
-        // Uses FalcoAnvilLoader instead of the Minestom AnvilLoader.
-        registerInstance(instance, mapEntry, DimensionType.OVERWORLD,
-                (entry, dimension) -> new FalcoAnvilLoader(entry.getDirectoryRoot(), dimension));
-    }
-
-    @Override
-    public void saveMap(Path path, BaseMap baseMap) {
-        // provider specific
+        return MinecraftServer.getInstanceManager().createInstanceContainer(dimensionKey, loader);
     }
 }
 ```
 
-The relevant signatures are:
+The relevant Falco signatures are:
 
 | Member | Declaration |
 | --- | --- |
-| `ChunkLoaderFactory#create` (Falco) | `ChunkLoader create(MapEntry mapEntry, Key dimension)` |
-| `AbstractMapProvider#registerInstance` (Falco) | `protected void registerInstance(InstanceContainer instance, MapEntry mapEntry, RegistryKey<DimensionType> dimensionKey, ChunkLoaderFactory loaderFactory)` |
 | [`FalcoAnvilLoader(Path, Key)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java) | `public FalcoAnvilLoader(Path worldRoot, Key dimension)` |
+| [`FalcoAnvilLoader(Path, Key, int)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java) | `public FalcoAnvilLoader(Path worldRoot, Key dimension, int openRegionLimit)` |
 
-The lambda receives `MapEntry.getDirectoryRoot()` as the world root and the dimension key of the
-instance. Any other `ChunkLoader` can be supplied the same way.
+A provider that keeps a world root per map passes that root and the dimension key of the instance it
+is building; the loader resolves the region directory from them itself. Any other `ChunkLoader` is
+supplied the same way, which is what makes the choice reversible.
+
+The `falco-demo` module does exactly this and is the worked example that is compiled on every build:
+[`LoaderKind#create`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-demo/src/main/java/net/onelitefeather/falco/demo/LoaderKind.java)
+constructs either loader from the same world description, and
+[`DemoServer`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-demo/src/main/java/net/onelitefeather/falco/demo/DemoServer.java)
+hands the result to `createInstanceContainer`.
 
 ## Architecture
 
@@ -329,14 +343,14 @@ loudly.
 | **Unknown biome** | Falls back to `PLAINS_ID` with no report at all (`instance/anvil/AnvilLoader.java:294-296`). | Falls back to plains and reports the name once through the diagnostics (`BiomePaletteResolver#toId`). | Same resulting data, but in Minestom a world referencing biomes the registry does not have is rewritten to plains silently. Falco leaves a log entry and a counter. |
 | **Lock granularity while loading** | One `ReentrantLock` per region file (`instance/anvil/RegionFile.java:42`); `readChunkData` holds it across `seek`, the length/compression read, the payload read **and** the decompression plus NBT parse (`:67-92`, parse at `:88`). | `readRaw` holds no lock and uses positional channel reads (`RegionFile#readRaw`); inflate and NBT parse run in the caller (`FalcoAnvilLoader#loadChunk`), palette decoding before the chunk lock (`FalcoAnvilLoader#decodeSections`). | Minestom serialises the expensive part of every load of the same region behind one lock, so `supportsParallelLoading() == true` yields little for chunks in one region file. In Falco only the byte read touches the file, and it needs no mutual exclusion. |
 | **Lock granularity while saving** | The chunk **write** lock is held across the entire serialisation loop for all sections: palettes, block entities, biome lookups, packing (`instance/anvil/AnvilLoader.java:420-519`). Compression itself is outside the region lock (`instance/anvil/RegionFile.java:96-98` before `:104`). | The chunk **read** lock is held only to clone the sections and collect block entities (`FalcoAnvilLoader#snapshot`); everything after that works on the clones (`FalcoAnvilLoader#encodeSection`, `FalcoAnvilLoader#saveChunk`). | Taking the write lock blocks readers as well as writers, for the full duration of encoding a chunk. A read lock over an array of `Section.clone()` calls keeps the chunk readable while it is being serialised. |
-| **`saveChunks` default** | `AnvilLoader` does not override it, so `ChunkLoader.saveChunks` applies: one virtual thread per chunk, coordinated by a `Phaser` (`instance/ChunkLoader.java:62-82`). The `catch` branch (`:71-73`) skips `phaser.arriveAndDeregister()`. | Overridden: chunks are grouped by region index, one task per region, concurrency bounded by a `Semaphore` sized to the CPU count (`FalcoAnvilLoader#saveChunks`, `FalcoAnvilLoader.saveLimit`), results collected in `awaitAll` (`FalcoAnvilLoader#awaitAll`). | With a `Throwable` escaping `saveChunk` the registered party is never deregistered, so `phaser.arriveAndAwaitAdvance()` at `ChunkLoader.java:76` never advances and the saving thread blocks for good. Independently, one thread per chunk means every chunk of a region contends for that region's lock while all snapshots are alive at once. Grouping by region removes the contention and the semaphore bounds peak memory. |
+| **`saveChunks` default** | `AnvilLoader` does not override it, so `ChunkLoader.saveChunks` applies: one virtual thread per chunk, coordinated by a `Phaser` (`instance/ChunkLoader.java:62-82`). The `catch` branch (`:71-73`) skips `phaser.arriveAndDeregister()`. | Overridden: chunks are grouped by region index, one task per region, concurrency bounded by a `Semaphore` of `max(Runtime.availableProcessors(), 2)` permits (`FalcoAnvilLoader#saveChunks`, `FalcoAnvilLoader.saveLimit`), results collected in `awaitAll` (`FalcoAnvilLoader#awaitAll`). | With a `Throwable` escaping `saveChunk` the registered party is never deregistered, so `phaser.arriveAndAwaitAdvance()` at `ChunkLoader.java:76` never advances and the saving thread blocks for good. Independently, one thread per chunk means every chunk of a region contends for that region's lock while all snapshots are alive at once. Grouping by region removes the contention and the semaphore bounds peak memory. |
 | **Chunks over 255 sectors** | `Check.stateCondition(sectorCount >= SECTOR_1MB, "Chunk data is too large to fit in a region file")` (`instance/anvil/RegionFile.java:102`, `SECTOR_1MB = 256` at `:29`), which throws `IllegalStateException` (`utils/validate/Check.java:58-62`). | Payload is written to `c.<x>.<z>.mcc` next to the region file, the location entry stores an empty payload and the compression byte carries `EXTERNAL_FLAG = 0x80` (`RegionFile#writeRaw`, `RegionFile#externalPath`, `ChunkCompression.EXTERNAL_FLAG`). Reading follows the flag (`RegionFile#readEntry`). | A chunk larger than ~1 MiB compressed cannot be saved at all by Minestom; the exception propagates out of `saveChunk`'s `IOException`-only catch (`AnvilLoader.java:402`). Falco uses the external-file mechanism the format defines and deletes a stale `.mcc` when a chunk shrinks again, inside the same critical section which rewrites the header entry (`RegionFile#writeRaw`, `RegionFile#removeExternal`). |
 | **Block entities in single-value sections** | Block entities are collected only inside the `getAll` callback of the non-uniform branch (`instance/anvil/AnvilLoader.java:456-468`); when `section.blockPalette().singleValue() != -1` that branch is skipped entirely (`:436-441`). | `collectBlockEntities` walks every block position of the chunk independently of the palette shape (`FalcoAnvilLoader#collectBlockEntities`). | A section whose blocks all share one state id but where some carry NBT or a handler — for example a section of air with handler-marked positions — loses all of its block entities on save in Minestom. |
 | **Palette bits-per-entry on load** | `Palette.load(palette, values)` derives bits-per-entry from `palette.length` alone and ignores `values.length` (`instance/palette/PaletteImpl.java:127-132`), called at `instance/anvil/AnvilLoader.java:234` and `:248`. | Derived from the palette size, then verified against the actual `long[]` length (`PaletteData#read`, `BitPacker#resolveBitsPerEntry`); if the two disagree the data is unpacked with the resolved width and written entry by entry (`FalcoAnvilLoader#apply`). | The format permits a writer to use a wider bits-per-entry than the palette size requires. Minestom decodes such a section with the wrong stride, producing wrong blocks with no error. Falco detects the mismatch from the array length and decodes with the width that actually fits. |
 | **Palette deduplication on save** | Linear search per block: `blockPaletteIndices.indexOf(value)` on an `IntArrayList` (`instance/anvil/AnvilLoader.java:447`); same for biomes with `biomePalette.indexOf(biomeName)` on an `ArrayList<BinaryTag>` (`:484`). | `PaletteData.encode` assigns indices via `HashMap.computeIfAbsent` (`PaletteData#encode`). | Minestom's per-section cost is O(n·m) for n = 4096 blocks and m = distinct states in the section (biomes: O(64·m) with a deep `BinaryTag` equality per probe). Falco is O(n) hash lookups. This is a structural difference in the algorithm, not a measured figure. |
 | **Registry access at class initialisation** | Static fields read the biome registry and the block state count during class init: `BIOME_REGISTRY = MinecraftServer.getBiomeRegistry()`, `PLAINS_ID`, `new CompoundBinaryTag[Block.statesCount()]` (`instance/anvil/AnvilLoader.java:46-48`). | The biome registry is resolved lazily on first use behind a `volatile` field, and the supplier is injectable (`BiomePaletteResolver.resolved`, `BiomePaletteResolver(AnvilDiagnostics, Supplier)`, `BiomePaletteResolver#registries`). Block lookups go through `Block.fromKey` per palette entry (`BlockPaletteResolver#toId`). | Merely referencing `AnvilLoader` before the server registries exist fails in the static initialiser, so the class cannot be constructed during early startup and unit tests must boot a server. In Falco the loader can be constructed before the registries are populated, and the resolver can be tested with a supplied registry. |
-| **Logging and diagnostics** | Unthrottled per-chunk `WARN` for partially generated chunks (`instance/anvil/AnvilLoader.java:142`), per-tag `WARN` for invalid sections (`:203`), block entity tags (`:304`) and non-string block properties (`:273-276`). No counters, no summary. | `AnvilDiagnostics` admits only the first occurrence of a distinct name and caps the tracking sets at `MAX_TRACKED_NAMES = 64` (`AnvilDiagnostics.MAX_TRACKED_NAMES`, `AnvilDiagnostics#track`); a partial chunk reports once per loader lifetime (`AnvilDiagnostics#reportPartialChunk`) and a section outside the world is logged at `TRACE` (`FalcoAnvilLoader#decodeSections`). A summary line is written on close (`FalcoAnvilLoader#logSummary`). | A world with many partial chunks or one unknown modded block produces one log line per chunk in Minestom, which buries everything else. In Falco the same condition produces one line plus a counter, and the cap keeps a corrupt world from growing the tracking sets without bound. |
-| **Header write per chunk** | `writeHeader` rewrites the whole 8192-byte header on every dirty save (`instance/anvil/RegionFile.java:182-201`, called at `:131`). | `writeEntry` writes only the 4-byte location and the 4-byte timestamp of the affected index (`RegionFile#writeEntry`). | Minestom rewrites 1024 location and 1024 timestamp entries to change one of each. Beyond the write volume, a crash during that rewrite can damage entries of unrelated chunks; an 8-byte update cannot. |
+| **Logging and diagnostics** | Unthrottled per-chunk `WARN` for partially generated chunks (`instance/anvil/AnvilLoader.java:142`), per-tag `WARN` for invalid sections (`:203`), block entity tags (`:304`) and non-string block properties (`:273-276`). No counters, no summary. | `AnvilDiagnostics` admits only the first occurrence of a distinct name and caps the tracking sets at `MAX_TRACKED_NAMES = 64` (`AnvilDiagnostics.MAX_TRACKED_NAMES`, `AnvilDiagnostics#track`); a partial chunk reports once per distinct `Status` value under the same cap (`AnvilDiagnostics#reportPartialChunk`) and a section outside the world is logged at `TRACE` (`FalcoAnvilLoader#decodeSections`). A summary line is written on close (`FalcoAnvilLoader#logSummary`). | A world with many partial chunks or one unknown modded block produces one log line per chunk in Minestom, which buries everything else. In Falco the same condition produces one line per distinct value plus a counter, and the cap keeps a corrupt world from growing the tracking sets without bound. |
+| **Header write per chunk** | `writeHeader` rewrites the whole 8192-byte header on every dirty save (`instance/anvil/RegionFile.java:182-196`, called at `:131`). | `writeEntry` writes only the 4-byte location and the 4-byte timestamp of the affected index (`RegionFile#writeEntry`). | Minestom rewrites 1024 location and 1024 timestamp entries to change one of each. Beyond the write volume, a crash during that rewrite can damage entries of unrelated chunks; an 8-byte update cannot. |
 | **Region header validation** | `readHeader` marks every non-zero location in the bitset, checking only that it stays inside the current sector count (`instance/anvil/RegionFile.java:167-172`, `:234-239`). Overlapping entries are accepted. | Entries pointing into the header or with a zero sector count are dropped (`RegionFile#readHeader`) and `SectorAllocator.reserve` rejects an overlapping range with the conflicting sector in the message (`SectorAllocator#reserve`). | Two location entries claiming the same sectors stay undetected in Minestom until one chunk overwrites the other. Falco fails to open such a file with a message naming the sector. |
 | **NBT strictness** | Uses the defaulting getters throughout: `sectionData.getCompound("block_states")` returns an empty compound when absent (`instance/anvil/AnvilLoader.java:239`), and an empty palette list then leaves the section untouched (`:242-249`). | `NbtReads` reports a missing or mistyped key as an `IOException` naming the key, the expected type and the actual type (`NbtReads#longArray`, `NbtReads#missing`); `SectionCodec` rejects empty palettes (`SectionCodec#decode`, `SectionCodec#decodeBiomes`). | In Minestom a truncated or malformed section silently loads as untouched (air) and is written back that way. In Falco the same input fails the load, so the stored bytes survive. |
 | **Region file lifecycle** | Opened inside `alreadyLoaded.computeIfAbsent(...)`, i.e. blocking file IO inside a `ConcurrentHashMap` mapping function (`instance/anvil/AnvilLoader.java:179-194`); closed when the last chunk of the region unloads (`:557-584`). | Opened outside the mapping function, published with `putIfAbsent`, and a losing race closes the redundant handle (`FalcoAnvilLoader#acquireRegion`); a file is closed once the last chunk this loader loaded is unloaded, with a hard cap on open files as a backstop (`FalcoAnvilLoader.DEFAULT_OPEN_REGION_LIMIT`); a handle in use is only dropped from the cache and closed by its last user. | `computeIfAbsent` holds the bin lock for the duration of the mapping function; performing file IO there blocks other keys hashing to the same bin. Also, `unloadChunk` is called for chunks the loader never loaded (documented at `instance/ChunkLoader.java:102-108`), which makes a plain reference count unreliable — Falco therefore tracks only the chunks it loaded itself and additionally caps the number of open files. |
@@ -360,7 +374,11 @@ the loader exists.
 the next save. This one row turns a recoverable problem into an unrecoverable one.
 
 **Concurrency.** Both loaders report `supportsParallelLoading() == true`. Only one of them means it.
-This is the group with the largest measured effect, and the diagrams below are about it.
+This is the group where the two implementations diverge furthest under measurement — far enough that
+on three of the four thread counts Minestom's read carries no usable factor at all and the finding
+has to be stated as a loss of predictability rather than as a number. The diagrams below are about
+it, and the tables that bound it are further down under
+[Performance and memory](#performance-and-memory).
 
 **Everything else** — logging volume, registry access at class-initialisation time, header write
 volume — is real but bounded. A server survives all of it.
@@ -495,15 +513,29 @@ once. Grouping by region removes the contention, and the semaphore bounds the pe
 ## Performance and memory
 
 Two kinds of statement appear below. The **structural** differences are visible in the source of both
-implementations and are marked as such. The **measured** ones come from the JMH benchmarks in
-`src/jmh` (see [`benchmarks.md`](Benchmarking)) and name their setup and their spread. Where a cost
-is called dominant without a benchmark name attached, it comes from a one-off micro-measurement taken
-while designing the loader — treat those as orders of magnitude.
+implementations and are marked as such; they need no benchmark and cannot be argued away as noise.
+The **measured** ones come from the JMH benchmarks in `falco-benchmarks/src/jmh` — how to re-run them
+is in [Benchmarking](Benchmarking) — and each table carries the configuration it was produced under.
+Where a cost is called dominant without a benchmark name attached, it comes from a one-off
+micro-measurement taken while designing the loader and no run record was kept; treat those as orders
+of magnitude and nothing finer.
+
+Every measured figure below comes from a class annotated `@Fork(1)`, and every table below was
+measured at that setting, so the `±` after a mean describes the spread between the measurement
+iterations of a single JVM process and says nothing about how the number would move across JVM
+launches. There is exactly one exception on this page, and it is called out where it appears: the
+four-thread control run under
+[Measured: concurrent readers of one region file](#measured-concurrent-readers-of-one-region-file)
+was run with `-f 2`, so its `±` does cover the difference between two JVM launches. The one
+definition of that quantity, and what it does and does not bound, is in
+[Rationale: Measurement](Rationale-Measurement); it is stated there once rather than repeated here.
 
 Two facts shaped every decision below. In the load path, zlib inflate plus NBT parsing dominate —
 palette handling is a small fraction of the total. In the save path, deflate dominates everything
-else. Optimising the palette would therefore have been pointless; keeping compression and parsing
-**out of the locks** is where the time actually is.
+else. Both come from the design-time micro-measurements described above rather than from a published
+table, so they are the reason for a decision and not evidence for a factor. Optimising the palette
+would therefore have been pointless; keeping compression and parsing **out of the locks** is where
+the time actually is.
 
 ### Measured: concurrent readers of one region file
 
@@ -520,28 +552,84 @@ java -jar build/libs/falco-*-jmh.jar "RegionFileComparisonBenchmark.(falco|mines
      -f 1 -wi 3 -i 5 -t <threads> -p distinctStates=200
 ```
 
-| Threads | Falco | Minestom |
-| ---: | ---: | ---: |
-| 1 | 1 089 ± 48 µs/op | 1 045 ± 112 µs/op |
-| 2 | 1 174 ± 71 µs/op | 103 437 ± 856 306 µs/op |
-| 4 | 1 370 ± 200 µs/op | 302 704 ± 674 429 µs/op |
-| 8 | 2 282 ± 248 µs/op | 297 075 ± 593 563 µs/op |
+| Threads | Falco | Minestom | What the row supports |
+| ---: | ---: | ---: | --- |
+| 1 | 1 089 ± 48 µs/op | 1 045 ± 112 µs/op | Intervals overlap over `[1 041, 1 137]` against `[933, 1 157]`. No difference is resolvable at this precision, in either direction. |
+| 2 | 1 174 ± 71 µs/op | 103 437 ± 856 306 µs/op | Minestom's half-width is 8.3× its mean. No factor may be quoted. What is established is that its read time stops being predictable. |
+| 4 | 1 370 ± 200 µs/op | 302 704 ± 674 429 µs/op | Half-width 2.2× the mean. Same reading as the row above, no factor. |
+| 8 | 2 282 ± 248 µs/op | 297 075 ± 593 563 µs/op | Half-width 2.0× the mean. Same reading, no factor. |
 
-Repeated at four threads with two forks and ten iterations, which tightens the spread considerably:
-Falco **1 325.6 ± 21.1 µs/op** against Minestom **359 690.8 ± 97 498.3 µs/op**, a factor of **271**.
+<sub>`RegionFileComparisonBenchmark.falcoRead` / `.minestomRead`, `distinctStates = 200`, one thread
+count per row via `-t` (JMH takes one `-t` per run, so the four rows are four separate runs), one
+fork, 3 warmup and 5 measurement iterations of 1 s as the class annotates them, `-Xms1g -Xmx1g`, JMH
+1.37, one 16-core machine recorded as not idle, no `results.json` committed. One fork: the `±`
+covers variance between iterations of one JVM, not between JVM launches — see
+[Rationale: Measurement](Rationale-Measurement).</sub>
 
-Three things this measurement says, including the ones that do not flatter Falco:
+**`RegionFileComparisonBenchmark` was run twice in this form, and the table above is the second of
+the two runs.** The first is the four-row table
+[Project Status](Project-Status#the-region-file-against-the-one-minestom-ships-with) owns and
+[Benchmarking](Benchmarking) reproduces; **that first run is the canonical one**, it is where a
+correction is made, and the table above is an independent second run published only on this page.
+Neither supersedes the other and neither is an erratum for the other — they are two measurements of
+the same thing on two different days.
 
-- **On one thread there is no advantage.** Minestom is marginally ahead, well inside the spread. The
-  design pays off under contention and nowhere else.
-- **Falco degrades gently.** From one to eight threads its cost grows by a factor of 2.1, which is
-  what sharing a disk looks like. Minestom does not degrade, it collapses.
-- **The size of the collapse is not fully explained.** Pure serialisation of a 1 045 µs operation
-  across four threads predicts roughly 4 200 µs, not 360 000. The measured effect exceeds that by
-  almost two orders of magnitude, which points at lock convoying or scheduler interaction rather than
-  plain queueing. The direction is reproduced across two independent runs and the magnitude is
-  stable; the mechanism behind the magnitude has not been investigated. Do not quote the factor as if
-  it were understood.
+The two agree on Falco at every thread count and disagree wildly on Minestom: at one thread
+1 060 ± 55 there against 1 045 ± 112 µs/op here, at two 2 200 ± 445 against 103 437 ± 856 306, at
+four 11 021 ± 16 470 against 302 704 ± 674 429 — and at eight the run that measured the higher of
+the two swaps over, 530 905 ± 1 928 261 there against 297 075 ± 593 563 here. That last clause is
+about which *run* came out higher, not about which *loader*: Minestom's mean is above Falco's at
+two, four and eight threads in both runs. Neither run's date was recorded and the two provenance
+lines describe the same configuration, so nothing distinguishes them but the state of the machine on
+the day.
+
+That disagreement is itself the result. No row of one table may be held against a row of the other,
+and **the magnitude of Minestom's collapse is not a quantity this project has measured.** Two things
+do reproduce across both runs, and they are what the design rests on. The direction: at two, four and
+eight threads Minestom's mean is the higher of the two in both runs, and at one thread it is the
+lower in both. And the loss of predictability: at four and at eight threads Minestom's half-width
+exceeds its own mean in both runs, while Falco's stays inside 15 % of its own at every point of
+both.
+
+**The row that carries the argument is a separate, two-fork run**, because it is the only one here
+that does not rest on a single JVM. Repeated at four threads with two forks and ten iterations, which
+tightens the spread considerably: Falco **1 325.6 ± 21.1 µs/op** against Minestom
+**359 690.8 ± 97 498.3 µs/op**. Both intervals — `[1 304.5, 1 346.7]` and `[262 192.5, 457 189.1]` —
+are disjoint, and separated by more than two orders of magnitude, so the direction is not in
+question. Minestom's half-width is 27 % of its mean, which is what bounds how precisely the gap may
+be stated: the two intervals put
+it between roughly 190× and 350×, and no more precisely than that. That bound is a property of this
+one session and of nothing else: the two single-fork runs measured the same four-thread Minestom read
+at 11 021 ± 16 470 and at 302 704 ± 674 429 µs/op, so the magnitude moves by more than an order of
+magnitude between sessions. The point estimate is not the finding, and neither is the bound; the
+finding is that the read time stops being predictable.
+
+<sub>`RegionFileComparisonBenchmark.falcoRead` / `.minestomRead`, `distinctStates = 200`, `-t 4`, two
+forks, ten measurement iterations, warmup unrecorded, `-Xms1g -Xmx1g`, JMH 1.37, one 16-core machine
+recorded as not idle, no `results.json` committed. Two forks: the `±` here does cover the difference
+between two JVM launches, which no other table on this page does.</sub>
+
+Four things this measurement says, including the ones that do not flatter Falco:
+
+- **On one thread there is no advantage, and none is claimed.** The two means differ by 4 % and the
+  intervals overlap; that is not evidence that Falco is slower, and it is not evidence that the two
+  are equal either. It is a row on which the measurement resolves nothing. The design pays off under
+  contention and nowhere else.
+- **Falco degrades gently.** From one to eight threads its mean grows by roughly a factor of 2, from
+  1 089 to 2 282 µs/op, which is what sharing a disk looks like. That comparison is between two
+  separate JMH sessions — JMH takes one `-t` per run — so the two intervals do not compose into a
+  bound and none is quoted; what the four rows support is the shape, not a factor between them.
+  Minestom does not degrade in this run; its time stops being predictable at all.
+- **Minestom's three contended rows cannot carry a factor and none is printed.** A half-width larger
+  than the mean means the measurement does not constrain the value: the lower end of every one of
+  those three intervals is negative. Loss of predictability under contention is the finding, and it
+  is a stronger one than a number would be, because it is what an operator actually experiences.
+- **The size of the collapse is not explained.** Pure serialisation of a 1 045 µs operation across
+  four threads predicts roughly 4 200 µs, not 360 000 — and that comparison itself mixes two runs, so
+  it is an order-of-magnitude observation and not a derived quantity. The direction reproduces across
+  the single-fork and the two-fork run; the mechanism behind the magnitude has not been investigated,
+  and lock convoying, scheduler interaction and background load on a machine recorded as not idle are
+  all still open. Do not quote the factor as if it were understood.
 
 The same measurement as a picture. On one thread the two loaders sit on top of each other; from two
 threads onwards one of them stays roughly where it was and the other leaves the chart.
@@ -577,7 +665,7 @@ nearly all of the work. So one customer occupies the till for the entire purchas
 stands in the queue. Adding threads adds people to the queue; it does not add tills. Falco holds the
 lock only for fetching the bytes and does the unpacking and reading outside it, so several threads
 are served at the same time. That is also why the second chart still rises rather than staying level:
-those threads do share one disk, and going from one to eight of them costs a factor of 2.1 — but they
+those threads do share one disk, and going from one to eight of them costs roughly a factor of 2 — but they
 spend that time working, not waiting.
 
 Two things the charts are not allowed to imply. First, a drawn line is a mean without its spread, and
@@ -590,20 +678,44 @@ high the line goes, as the third bullet above says.
 
 `ChunkSaveComparisonBenchmark` runs the whole save path of both loaders over the same chunk, varying
 how many distinct block states a section holds — the axis on which the palette deduplication differs
-(linear scan per block against a hash lookup). Compression is held identical on both sides, so this
-measures the loaders and not the zlib level.
+(linear scan per block against a hash lookup). Both loaders are measured **as they ship**, and that
+includes a compression level they do not share: Minestom writes at zlib level 6, Falco at
+`ChunkCompression.DEFAULT_LEVEL`, which is 2
+([`ChunkCompression.DEFAULT_LEVEL`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkCompression.java),
+`ChunkSaveComparisonBenchmark.MINESTOM_LEVEL`). Not equalising it is deliberate — the level is part
+of what a user of the loader actually gets — but it means **the difference below is not attributable
+to the palette algorithm alone**. The class ships `compressFalcoLevel` and `compressMinestomLevel`
+for exactly that reason: they measure the level's own contribution so it can be subtracted.
+
+**The table below is the only published output of `ChunkSaveComparisonBenchmark`, and it is half of
+the class.** Four methods over five `distinctStates` levels make twenty configurations. The ten
+belonging to `falcoSave` and `minestomSave` are below, drawn as five rows because each row is one
+Falco figure against its Minestom counterpart — [Benchmarking](Benchmarking) and
+[Project Status](Project-Status) count those same measurements as the five published rows, which is
+the same half of the class described two ways. The ten configurations belonging to
+`compressFalcoLevel` and `compressMinestomLevel` have never been run into a published figure, which
+is why the subtraction above has not been performed on any row here. Where the rest of this
+documentation calls part of this class unpublished, that is the part it means.
 
 ```
 java -jar build/libs/falco-*-jmh.jar "ChunkSaveComparisonBenchmark.(falco|minestom)Save" -f 1 -wi 3 -i 6
 ```
 
-| Distinct states | Falco | Minestom |
-| ---: | ---: | ---: |
-| 1 | 968 ± 52 µs/op | 918 ± 39 µs/op |
-| 16 | 3 826 ± 279 µs/op | 3 959 ± 227 µs/op |
-| 64 | 5 555 ± 305 µs/op | 6 435 ± 421 µs/op |
-| 256 | 11 427 ± 980 µs/op | 12 095 ± 1 326 µs/op |
-| 1 024 | 41 361 ± 4 082 µs/op | 47 273 ± 3 964 µs/op |
+| Distinct states | Falco | Minestom | What the row supports |
+| ---: | ---: | ---: | --- |
+| 1 | 968 ± 52 µs/op | 918 ± 39 µs/op | `[916, 1 020]` against `[879, 957]` — overlap. No difference resolvable. |
+| 16 | 3 826 ± 279 µs/op | 3 959 ± 227 µs/op | `[3 547, 4 105]` against `[3 732, 4 186]` — overlap. No difference resolvable. |
+| 64 | 5 555 ± 305 µs/op | 6 435 ± 421 µs/op | `[5 250, 5 860]` against `[6 014, 6 856]` — **disjoint**. Falco faster, conservatively 1.03× to 1.31×. |
+| 256 | 11 427 ± 980 µs/op | 12 095 ± 1 326 µs/op | `[10 447, 12 407]` against `[10 769, 13 421]` — overlap. No difference resolvable. |
+| 1 024 | 41 361 ± 4 082 µs/op | 47 273 ± 3 964 µs/op | `[37 279, 45 443]` against `[43 309, 51 237]` — overlap. No difference resolvable. |
+
+<sub>`ChunkSaveComparisonBenchmark.falcoSave` / `.minestomSave`, `distinctStates` as the first column,
+one thread (there is no `-t`, and thread count is a CLI-only axis in this harness), one fork, 3
+warmup and 6 measurement iterations of 2 s — the measurement count overrides the class annotation,
+which specifies 5 — `-Xms2g -Xmx2g`, JMH 1.37, one 16-core machine recorded as not idle, no
+`results.json` committed. Compression levels differ between the two sides by design, see above. One
+fork: the `±` covers variance between iterations of one JVM, not between JVM launches — see
+[Rationale: Measurement](Rationale-Measurement).</sub>
 
 Here the two lines lie almost on top of each other — and that, rather than a gap, is the finding.
 
@@ -622,30 +734,56 @@ Minestom (orange). Towards the left they are hard to tell apart, and at the very
 is the lower of the two.
 
 **Why so little happens here.** Saving a chunk is mostly one single job: squeezing the data small
-before it is written. Both loaders hand that job to the same library at the same setting, so most of
-the time is identical by construction. What differs is how each of them writes down the list of block
-types a section contains. Minestom searches the list it has built so far once for every single block;
-Falco keeps a lookup table and asks it directly — the difference between paging through a book for a
-word and going to its index. That really is cheaper, and the more different block types a section
-holds the more often it matters, which is why the two lines part towards the right. But it is a small
-part of a large job, and no arrangement of it changes what the squeezing costs.
+before it is written. Both loaders hand that job to the same library, so most of the time is the same
+work on both sides. What differs is how each of them writes down the list of block types a section
+contains. Minestom searches the list it has built so far once for every single block; Falco keeps a
+lookup table and asks it directly — the difference between paging through a book for a word and going
+to its index. That is a real structural difference, verifiable in the source of both without any
+benchmark: `IntArrayList.indexOf` per block at `instance/anvil/AnvilLoader.java:447` against
+`HashMap.computeIfAbsent` in `PaletteData#encode`. The more different block types a section holds,
+the more often it matters. But it is a small part of a large job, and no arrangement of it changes
+what the squeezing costs.
 
 **What the chart must not be read as saying.** Its lines are means, and every point also carries a
-spread that a line chart cannot draw. At most of the points that spread is wider than the gap you can
-see, so the chart shows a difference the measurement does not establish. The paragraph below names
-the two points that survive it.
+spread that a line chart cannot draw. At four of the five points that spread is wider than the gap
+you can see, so the chart draws a difference the measurement does not establish.
 
-This is a far smaller effect than the read path, and it deserves to be read conservatively. At one
-distinct state Minestom is ahead. At 64 and 1 024 states Falco is ahead by 1.16× and 1.14×, and those
-are the only two rows whose spreads do not overlap. The quadratic-versus-linear difference in the
-palette is therefore real but modest at realistic section contents — deflate dominates the save path,
-and no palette algorithm changes that.
+This is a far smaller effect than the read path and it has to be read conservatively. **Exactly one
+of the five rows resolves a difference**: at 64 distinct states the intervals are disjoint and Falco
+is between 1.03× and 1.31× faster. The other four overlap, including the one at 1 024 states where
+the means are 14 % apart — `[37 279, 45 443]` and `[43 309, 51 237]` share the range 43 309 to
+45 443, so that row establishes nothing, in either direction. At one distinct state the means put
+Minestom ahead and the intervals overlap, so that row establishes nothing either.
 
-The compression **level** is a separate matter and is measured separately in the same benchmark
-(`compressFalcoLevel` against `compressMinestomLevel`): at 256 distinct states the level-2 default of
-this loader compresses roughly 2.4× faster than level 6, and 3.1× faster at 1 024. That is a
-configuration choice available to either loader, not a property of this one, and it costs roughly
-3 % in stored bytes.
+Two consequences follow, and neither is comfortable. The O(n·m) against O(n) difference in the
+palette is real as a property of the two algorithms, but at these palette sizes **this table does not
+resolve it** — five points, one of which separates. And the one row that does separate is confounded:
+Falco compresses at level 2 and Minestom at level 6 in the same measurement, and the level's
+contribution has not been subtracted. Closing this gap costs one run of `compressFalcoLevel` and
+`compressMinestomLevel`, which the class already ships.
+
+The compression **level** is a configuration choice available to either loader rather than a property
+of this one, and the benchmark ships the pair of methods that would isolate it — `compressFalcoLevel`
+against `compressMinestomLevel`. Shipping them is not the same as having run them: neither has been
+run into a published figure, so the isolation is available and has not been performed.
+
+<!-- TODO(maintainer): the sentence below quotes 2.4× and 3.1× and "roughly 3 % in stored bytes" with
+     no run record, no error bars and no parameter values beyond distinctStates. Either attach the
+     compressFalcoLevel / compressMinestomLevel figures with their intervals, or drop the factors and
+     keep only the direction. -->
+
+At 256 distinct states the level-2 default of this loader is reported to compress roughly 2.4× faster
+than level 6, and 3.1× faster at 1 024, for roughly 3 % more stored bytes. No run record was kept for
+those three figures: no intervals, no iteration counts, no machine. They are the reason level 2 was
+chosen and they are not evidence for a factor.
+
+Elsewhere in this documentation the same choice is quoted at **1.83× faster**, with the same 3 %
+rider and no `distinctStates` attached to it ([Benchmarking](Benchmarking),
+[Project Status](Project-Status), [Rationale: Chunk Loading](Rationale-Chunk-Loading)). The three
+figures come from the same unrecorded design-time measurement and cannot be reconciled from anything
+committed — none of them is a result of the JMH suite, and the run of `compressFalcoLevel` and
+`compressMinestomLevel` that would settle it has not been done. Until it is, the only part of this
+that carries is the direction: level 2 compresses faster than level 6 and stores a little more.
 
 ### Time
 
@@ -662,7 +800,7 @@ configuration choice available to either loader, not a property of this one, and
 
 | Property | Minestom | Falco | Why it matters |
 |---|---|---|---|
-| Concurrency of `saveChunks` | Interface default starts one virtual thread **per chunk** (`instance/ChunkLoader.java:62-82`) | Chunks are grouped per region, one task per group, bounded by a `Semaphore` sized to the available processors (`FalcoAnvilLoader#saveChunks`, `FalcoAnvilLoader.saveLimit`) | The number of chunk snapshots and compressed byte arrays alive at once is bounded by the permit count instead of by the number of chunks being saved. |
+| Concurrency of `saveChunks` | Interface default starts one virtual thread **per chunk** (`instance/ChunkLoader.java:62-82`) | Chunks are grouped per region, one task per group, bounded by a `Semaphore` of `max(Runtime.availableProcessors(), 2)` permits (`FalcoAnvilLoader#saveChunks`, `FalcoAnvilLoader.saveLimit`) | The number of chunk snapshots and compressed byte arrays alive at once is bounded by the permit count instead of by the number of chunks being saved. |
 | Uniform sections | Written as a full palette container | Collapsed to a single palette entry with no data array (`PaletteData#single`) | A section of pure air or pure stone stores one entry instead of a 4096-entry index array. |
 | Repeated array reads | — | `NbtReads` copies each array tag once and never calls `value()` twice | `value()` on an array tag copies on every call; a 4096-entry `long[]` is 32 KiB per copy. |
 | Open file handles | Closed when the last chunk of a region unloads, using a reference count that the interface documents as unreliable (`instance/ChunkLoader.java:102-108`) | Closed when the last chunk **this loader loaded** is unloaded, plus a hard cap on open files as a backstop (`FalcoAnvilLoader.DEFAULT_OPEN_REGION_LIMIT`); never closed under a thread that is still reading or writing, and never opened again after `close()` | Unload calls arrive for foreign chunks, so a count alone either leaks handles or closes files still in use. The cap bounds the worst case regardless. |
@@ -672,14 +810,20 @@ configuration choice available to either loader, not a property of this one, and
 
 Being explicit about this, because the table above is one-sided by construction:
 
-- **On a single thread this loader is not faster at all.** Measured on the region file, Minestom
-  comes out marginally ahead — 1 045 ± 112 against 1 089 ± 48 µs/op, which is inside the spread of
-  both. Everything the design buys is bought under contention. A single-threaded workload that reads
-  one chunk at a time gains nothing here and pays for the version counter, the stricter NBT reads and
-  the length validation.
+- **On a single thread nothing here is faster, and nothing is measurably slower either.** Measured on
+  the region file, Minestom's mean comes out marginally ahead — 1 045 ± 112 against 1 089 ± 48 µs/op
+  — but the intervals overlap, so the row resolves no ordering at all. Everything the design buys is
+  bought under contention. A single-threaded workload that reads one chunk at a time gains nothing
+  here and pays for the version counter, the stricter NBT reads and the length validation; how much
+  it pays is not resolved by any measurement on this page.
+- **On the save path, four of five measured points resolve nothing** and the fifth is confounded by
+  the compression level, as the save table above says. A save-heavy single-threaded server has no
+  measured reason to switch.
 - Falco does **not** parse NBT faster — both use adventure-nbt 5.1.1, and parsing is the largest single
   cost in the load path.
-- Falco does **not** compress faster — both use `java.util.zip`, and deflate dominates the save path.
+- Falco does **not** compress faster — both use `java.util.zip`. Falco's default level is lower
+  (`ChunkCompression.DEFAULT_LEVEL` is 2 against Minestom's 6), which is a setting and not an
+  algorithm; either loader could use either level.
 - Falco writes **more** data per chunk in one respect: block entities are collected for uniform
   sections too, which Minestom skips (see the comparison table). That is a correctness fix, not a
   saving.
@@ -724,6 +868,46 @@ Stated plainly, because each of these is a reason to keep using another loader o
   vanilla chunk are lost when that chunk is saved. Heightmaps are not restored on load either.
   Use this loader for worlds the server owns, not as an editor for vanilla worlds you intend to
   open in the client again.
+* **No configurable compression level.** `compressionLevel` is assigned
+  `ChunkCompression.DEFAULT_LEVEL` in the constructor and is never read from anywhere else
+  ([`FalcoAnvilLoader`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+  There is no constructor parameter and no setter for it, so a server that wants level 6 on disk
+  cannot ask this loader for it. The level is a deliberate default and currently a fixed one.
+* **No loading of partially generated chunks.** A chunk whose `Status` is not `minecraft:full` is
+  reported as absent — `loadChunk` returns `null` after a throttled warning
+  ([`FalcoAnvilLoader#isFullyGenerated`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+  `InstanceContainer` then generates a replacement (`instance/InstanceContainer.java:336-343`), which
+  the next save writes over the partial chunk. This is the one place where the loader accepts the
+  overwrite it otherwise exists to prevent, and it does so on purpose: a partially generated chunk
+  has no meaningful contents to preserve, and Minestom's `AnvilLoader` skips it as well
+  (`instance/anvil/AnvilLoader.java:133-142`). A world mid-generation is still not something to point
+  either loader at.
+* **No light computation.** Stored `SkyLight` and `BlockLight` arrays are read into the section and
+  written back out unchanged
+  ([`FalcoAnvilLoader.DecodedSection#applyTo`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
+  [`FalcoAnvilLoader#encodeSection`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+  A chunk stored without light stays dark until something else lights it; the
+  [Light Engine](Light-Engine) is that something, and it is a separate module with no dependency in
+  either direction.
+* **No durability guarantee per save, and no crash consistency.** A save writes the payload and the
+  8-byte header entry through the channel and returns; nothing is forced to the device.
+  `RegionFile.flush` is `channel.force(false)` and it is called at exactly two places — when a
+  region file is evicted or unloaded, and when the loader is closed
+  ([`RegionFile#flush`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java),
+  [`FalcoAnvilLoader#closeQuietly`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
+  [`FalcoAnvilLoader#close`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+  A power loss between a `saveChunk` and that point loses the save, and because the payload and the
+  header entry are two writes with no barrier between them, it can also leave an entry pointing at
+  sectors whose bytes never reached the device. The region lock orders writers against each other;
+  it orders nothing against the page cache. There is no journal, no write-ahead log and no
+  torn-write detection on read beyond the length and sector-range checks. This is not a regression
+  against the built-in loader — Minestom opens its file `"rw"` and its `RegionFile.close()` closes
+  without syncing (`instance/anvil/RegionFile.java`) — but neither loader is safe against an
+  unclean shutdown, and a server that needs that needs a snapshot on the storage layer.
+* **No cross-loader coordination.** Two `FalcoAnvilLoader` instances over the same region directory
+  share no sector allocator, no region cache and no lock. The per-entry version counters and the
+  region lock coordinate threads inside one loader, not processes and not two loaders. One loader per
+  dimension directory, and nothing else writing that directory while the server runs.
 
 ## Error handling and world consistency
 
@@ -811,64 +995,103 @@ fewer than `MAX_TRACKED_NAMES = 64` names are tracked in that category
 ([`AnvilDiagnostics.MAX_TRACKED_NAMES`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java),
 [`AnvilDiagnostics#track`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)).
 The cap matters because a broken or heavily modded world can contain an unbounded number of distinct
-unknown names, which would otherwise grow the tracking sets indefinitely. `reportPartialChunk` and
-`reportSectionOutOfRange` use an `AtomicBoolean` and fire at most once per loader
-([`AnvilDiagnostics#reportPartialChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java),
-[`AnvilDiagnostics#reportSectionOutOfRange`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)) —
-the loader currently calls only the first of the two; a section outside the world is logged at
-`TRACE` without going through the diagnostics.
-The sets are `ConcurrentHashMap.newKeySet()` and the counters are `LongAdder`, so reporting from
-many loader threads is safe
+unknown names, which would otherwise grow the tracking sets indefinitely.
+
+`reportPartialChunk(String)` throttles the same way but on a different key: it counts partial chunks
+in a `ConcurrentHashMap<String, LongAdder>` keyed by the `Status` value the chunk carried and returns
+`true` only for the first chunk of each distinct status, again while fewer than `MAX_TRACKED_NAMES`
+statuses are tracked
+([`AnvilDiagnostics#reportPartialChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)).
+A world holding several generation stages therefore names each of them once rather than once in
+total, and the counts survive even for a status past the cap. The no-argument overload counts under
+`AnvilDiagnostics.UNKNOWN_STATUS` for a caller that could not read the value
+([`AnvilDiagnostics.UNKNOWN_STATUS`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)).
+
+Three reports are once-per-loader, each behind its own `AtomicBoolean`: `reportMissingRegionFile`,
+`reportMissingChunkEntry` and `reportSectionOutOfRange`
+([`AnvilDiagnostics#reportMissingRegionFile`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java),
+[`AnvilDiagnostics#reportMissingChunkEntry`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java),
+[`AnvilDiagnostics#reportSectionOutOfRange`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)).
+The loader calls the first two
+([`FalcoAnvilLoader#loadChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java))
+and not the third; a section outside the world is logged at `TRACE` without going through the
+diagnostics
+([`FalcoAnvilLoader#decodeSections`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+The name sets are `ConcurrentHashMap.newKeySet()`, the status map is a `ConcurrentHashMap` and the
+counters are `LongAdder`, so reporting from many loader threads is safe
 ([`AnvilDiagnostics()`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)).
 
 Consequence to be aware of: once 64 distinct unknown block names have been seen, further distinct
 names are substituted silently. The counters still rise, and `unknownBlockCount()` saturates at 64.
 
-**Close summary.** `close()` writes one line with loaded chunks, saved chunks, errors, distinct
-unknown blocks and distinct unknown biomes, plus the region/dimension trailer. It is logged at
-`WARN` when the error count is greater than zero and at `INFO` otherwise, so a shutdown that lost
-chunks does not read like a clean one
+**Close summary.** `close()` writes one line with loaded chunks, **skipped** chunks, saved chunks,
+errors, distinct unknown blocks and distinct unknown biomes, plus the region/dimension trailer. It
+is logged at `WARN` when the error count is greater than zero and at `INFO` otherwise, so a shutdown
+that lost chunks does not read like a clean one
 ([`FalcoAnvilLoader#logSummary`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
 
-Levels in use: `INFO` for open and clean close, `WARN` for throttled data problems and a close with
-errors, `ERROR` for a failed chunk load/save and a region file that could not be closed, `DEBUG`
-when a region file is opened, `TRACE` for chunk unloads and skipped out-of-world sections.
+A **second** line follows it, and only on a run that skipped something: the breakdown of the skipped
+chunks into the three reasons — no region file, no entry in the region file, not fully generated —
+with the `Status` values of the partial chunks and their counts spelled out
+([`FalcoAnvilLoader#logSkipSummary`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
+[`FalcoAnvilLoader#describeStatuses`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+It is separate rather than more fields on the line above because the three reasons only matter once
+one of them fired, and it is logged at `WARN`. The distinction is the point of the pair: a loader
+that returned nothing has to say which of the three reasons it returned nothing for, and "no region
+file at all" and "the file exists and the chunk was never written into it" are two different faults
+with two different remedies.
+
+Levels in use, read off the call sites in
+[`FalcoAnvilLoader`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)
+and the two resolvers: `INFO` for the loader opening and for a clean close; `WARN` for a throttled
+data problem, for a close with errors and for the skip breakdown; `ERROR` for a failed chunk load,
+a failed chunk save, a failed group of chunks in `saveChunks` and a region file that could not be
+closed; `DEBUG` for a region file being opened or closed and for the first chunk found without a
+region file or without an entry in one; `TRACE` for chunk unloads and skipped out-of-world sections.
+The two absent-chunk reports sit at `DEBUG` rather than `WARN` on purpose — a chunk that was never
+written is the normal state of an unexplored world, not a fault.
 
 ## Testing
 
-The full suite is **575 tests, 0 failures, 0 errors**. Thirteen of those classes cover the anvil
-package, contributing **178 executed tests**, plus 3 for the factory.
+Thirteen test classes cover the anvil package. The **declared** column counts `@Test` and
+`@ParameterizedTest` methods in the sources at commit `ca79507` and is checkable by reading them;
+the **executed** column is what JUnit actually ran, and a `@ParameterizedTest` expands into one
+executed test per argument set, which is why the two differ.
 
-The two columns differ because `@ParameterizedTest` methods expand into one executed test per
-argument set. "Declared" counts annotated methods in the source; "executed" is what JUnit actually
-ran, taken from `build/test-results/test/TEST-*.xml`.
+<!-- TODO(maintainer): the executed column and any suite-wide total come from a
+     build/test-results/test/TEST-*.xml that is not committed and predates ca79507 — three declared
+     counts have since moved (AnvilDiagnosticsTest 10 -> 18, FalcoAnvilLoaderIntegrationTest 19 ->
+     25, AnvilDiagnosticsConcurrencyTest 5 -> 6), so the executed numbers below no longer describe
+     this commit. Re-run ./gradlew test and refresh the column, or drop it. The declared column has
+     been re-derived from the sources and is current. The former "575 tests" suite total and the
+     "plus 3 for the factory" row have been removed: the factory test class does not exist. -->
 
 | Test class | Declared methods | Executed tests | Needs a Minestom server |
 | --- | --- | --- | --- |
 | `BitPackerTest` | 12 (8 + 4 parameterized) | 34 | no |
 | `PaletteDataTest` | 17 (16 + 1 parameterized) | 22 | no |
 | `ChunkCompressionTest` | 14 (11 + 3 parameterized) | 21 | no |
-| `FalcoAnvilLoaderIntegrationTest` | 19 | 19 | **yes** |
+| `FalcoAnvilLoaderIntegrationTest` | 25 | unrecorded | **yes** |
+| `AnvilDiagnosticsTest` | 18 | unrecorded | no |
 | `NbtReadsTest` | 15 | 15 | no |
 | `RegionFileTest` | 14 | 14 | no |
 | `SectionCodecTest` | 13 | 13 | no |
-| `AnvilDiagnosticsTest` | 10 | 10 | no |
 | `SectorAllocatorTest` | 9 (8 + 1 parameterized) | 10 | no |
 | `RegionFileConcurrencyTest` | 6 | 6 | no |
-| `AnvilDiagnosticsConcurrencyTest` | 5 | 5 | no |
+| `AnvilDiagnosticsConcurrencyTest` | 6 | unrecorded | no |
 | `FalcoAnvilLoaderLifecycleTest` | 5 | 5 | **yes** |
 | `FalcoAnvilLoaderConcurrencyTest` | 4 | 4 | **yes** |
-| **Total (anvil package)** | **143** | **178** | |
-| `map/provider/ChunkLoaderFactoryTest` | 3 | 3 | no |
+| **Total (anvil package)** | **158** | — | |
+
+The total is the sum of the column above it and nothing else. `FileTestBase`, the fourteenth file in
+`falco-anvil/src/test`, declares no test method of its own and therefore contributes none.
 
 **Layers that need no server.** Ten of the thirteen classes import nothing from `net.minestom`. That
 is a direct consequence of the class split: `RegionConstants`, `SectorAllocator`, `RegionFile`,
 `ChunkCompression`, `BitPacker`, `PaletteData`, `SectionCodec`, `NbtReads` and `AnvilDiagnostics`
 have no dependency on the server or its registries. `SectionCodecTest` exercises the codec through a
 stub `PaletteEntryResolver`, so palette encoding and decoding are verified without touching the block
-or biome registry. `RegionFileTest` works on real files in a `@TempDir`. `ChunkLoaderFactoryTest`
-only checks which loader type a factory produces and which path it receives, so it needs no server
-either.
+or biome registry. `RegionFileTest` works on real files in a `@TempDir`.
 
 `RegionFileConcurrencyTest` and `AnvilDiagnosticsConcurrencyTest` hammer the same file and the same
 diagnostics from several threads and stay server-free for the same reason.

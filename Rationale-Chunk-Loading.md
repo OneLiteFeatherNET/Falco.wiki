@@ -7,11 +7,20 @@ three-stage pipeline rather than a faster version of the same structure, and whe
 not pay off. It is written for someone deciding whether to trust this code, and for whoever on this
 side of the fence proposes to reopen one of these questions in a year.
 
-Two kinds of statement appear below and are marked wherever it matters. A **structural** claim is
+Three kinds of statement appear below and are marked wherever it matters. A **structural** claim is
 something read in the source of one implementation or the other; it says what the code does, not what
-it costs. A **measured** claim names its benchmark, its parameters and its spread. Minestom is cited
-by file and line at the pinned version `2026.06.20-26.1.2` [1], read from the published sources jar;
-Falco is cited by member, because these sources move [5].
+it costs, and it is the strongest kind here because it cannot be dismissed as measurement noise. A
+**measured** claim names its benchmark, its parameters, its run configuration and its spread. A
+**judgement** is an argument from the properties of the design that nobody measured, and it says so.
+Minestom is cited by file and line at version `2026.06.20-26.1.2` [1], read from the published
+sources jar; Falco is cited by member, because these sources move [5]. That Minestom version is what
+this repository compiles against: `settings.gradle.kts` declares `minestom` `withoutVersion()` and
+takes it from `net.onelitefeather:mycelium-bom:1.7.2`, whose `dependencyManagement` pins exactly
+`2026.06.20-26.1.2`.
+
+Every measured figure below belongs to a table in [Benchmarking](Benchmarking) or
+[Project Status](Project-Status); what the `±` after a mean does and does not cover is stated once,
+in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
 
 ---
 
@@ -27,7 +36,9 @@ block and biome palettes against the server registries, restores heightmaps from
 tag it does not itself understand in the chunk's tag handler and writes it back on save (`:144-151`).
 A vanilla world saved through `AnvilLoader` keeps its `structures`, its `block_ticks` and its
 `fluid_ticks`. The same world saved through `FalcoAnvilLoader` loses all of them, because `snapshot`
-builds a fixed key set and nothing else survives (`FalcoAnvilLoader#snapshot`) [5].
+builds one fixed key set — `DataVersion`, `xPos`, `zPos`, `yPos`, `Status`, `LastUpdate`, `sections`,
+`block_entities` — and nothing outside it survives (`FalcoAnvilLoader#snapshot`) [5]. `Heightmaps` is
+not in that set either, so a saved chunk carries none.
 
 So the honest starting position is that the built-in loader is more complete as a world tool, and
 that this loader is the narrower instrument. What it is narrower *for* is the subject of the rest of
@@ -101,59 +112,75 @@ because Minestom's `RegionFile` is package-private. Each benchmark thread is han
 chunk of the **same** region file, so no two threads contend for one location entry; the only shared
 resource is the file and whatever guards it — which is exactly the variable under test.
 
-Conditions: 200 distinct block states, one fork with `-Xms1g -Xmx1g`, 3 warmup and 5 measurement
-iterations of one second each, on a 16-core machine that was **not idle**. JMH takes one `-t` per
-run, so the thread count was varied by running the benchmark four times. Microseconds per operation,
-mean ± error as JMH reported it [4]:
+Microseconds per operation, mean ± half-width as JMH reported it [4]. The rightmost column of the
+read pair states what the two intervals allow to be concluded, which is not the same thing as the
+quotient of the two means:
 
 | Threads | Falco read | Minestom read | | Falco write | Minestom write |
 | ---: | ---: | ---: | --- | ---: | ---: |
-| 1 | 1 203 ± 123 | 1 060 ± 55 | 1.14× **slower** | 2 659 ± 212 | 2 601 ± 100 |
-| 2 | 1 181 ± 31 | 2 200 ± 445 | 1.86× faster | 2 637 ± 204 | 2 643 ± 153 |
-| 4 | 1 378 ± 84 | 11 021 ± 16 470 | 8.00× faster | 2 672 ± 43 | 2 678 ± 115 |
-| 8 | 2 438 ± 252 | 530 905 ± 1 928 261 | not usable | 3 098 ± 658 | 3 102 ± 245 |
+| 1 | 1 203 ± 123 | 1 060 ± 55 | intervals overlap | 2 659 ± 212 | 2 601 ± 100 |
+| 2 | 1 181 ± 31 | 2 200 ± 445 | **1.9× faster** | 2 637 ± 204 | 2 643 ± 153 |
+| 4 | 1 378 ± 84 | 11 021 ± 16 470 | no factor: ± exceeds the mean | 2 672 ± 43 | 2 678 ± 115 |
+| 8 | 2 438 ± 252 | 530 905 ± 1 928 261 | no factor: ± is 3.6× the mean | 3 098 ± 658 | 3 102 ± 245 |
+
+<sub>`RegionFileComparisonBenchmark.falcoRead` / `.minestomRead` / `.falcoWrite` / `.minestomWrite`,
+`distinctStates = 200`, one thread count per row passed as `-t` (JMH takes one `-t` per run, so this
+is four separate runs), one fork with `-Xms1g -Xmx1g`, annotated 3 warmup and 5 measurement
+iterations of 1 s — the iteration time actually used is not recorded — JMH 1.37, one 16-core machine
+recorded as **not idle**, no `results.json` committed. One fork: the `±` covers variance between
+iterations of one JVM, not between JVM launches — see
+[Rationale: Measurement](Rationale-Measurement). **This is the first of two runs of this benchmark**;
+the second is tabulated in
+[Anvil Chunk Loader](Anvil-Chunk-Loader#measured-concurrent-readers-of-one-region-file) under the
+same stated configuration, and its Minestom means differ from these by up to a factor of 47, in both
+directions. No row of one may be held against a row of the other.</sub>
 
 Four things follow, two of which do not flatter this loader.
 
-**Single-threaded, Falco is the slower loader.** By 14 % at 200 distinct states, and by 20 % at 8
-states, where the payload is smaller and the fixed cost of the pipeline is a larger share of it. This
-is not noise hiding a win: the direction is consistent across both parameter values. The pipeline has
-a setup cost — the version counter on every entry, the strict NBT accessors, the length validation
-against the sector allocation — and with no contention there is nothing to win it back from. The
-claim was always that the gain is in lock granularity. This row is what that claim costs when there
-is no lock to contend for.
+**Single-threaded, Falco's mean is the higher of the two, and the two intervals overlap.** Falco
+spans `[1 080, 1 326]` against Minestom's `[1 005, 1 115]`, so a 14 % difference is not resolved at
+this precision and must not be stated as one. What can be said is the direction of the means, that it
+is the same direction at 8 distinct states as at 200, and the mechanism that predicts it: the
+pipeline has a setup cost — the version counter on every entry, the strict NBT accessors, the length
+validation against the sector allocation — and with no contention there is nothing to win it back
+from. The claim was always that the gain is in lock granularity, and this is the row where there is
+no lock to contend for. Nothing here licenses the opposite reading either: an unresolved difference
+is not evidence that the two are equal.
 
-**Writing is a tie at every thread count**, between 1.00× and 1.05× in either direction. Both
-implementations take a lock for the sector allocation and the header update, so there is nothing
-structural to gain on this path, and the numbers agree. Falco's header write is 8 bytes against
-Minestom's full 8 192-byte rewrite (`RegionFile#writeEntry` against `RegionFile.java:182-201`), and
-that difference does not show up here at all — it is a crash-window argument, not a throughput one.
+**Writing shows no difference at any thread count.** All four pairs of intervals overlap, so no
+ordering is resolvable in either direction. That is the *predicted* outcome rather than a null
+result: both implementations take a lock for the sector allocation and the header update, so there is
+nothing structural to gain on this path. Falco's header write is 8 bytes against Minestom's full
+8 192-byte rewrite (`RegionFile#writeEntry` against `RegionFile.java:182-201`), and that difference
+does not show up here at all — it is a crash-window argument, not a throughput one.
 
-**Reading inverts from two threads on**, and the gap then widens with every thread added: 1.86× at
-two, 8.00× at four, and beyond arithmetic at eight. Falco's own cost grows by roughly a factor of two
-from one thread to eight, which is what several threads sharing one page cache and one disk look
-like; Minestom's mean grows by a factor of five hundred over the same range.
+**Reading inverts at two threads, and that row is the solid one.** The intervals are disjoint —
+`[1 150, 1 212]` against `[1 755, 2 645]` — so the difference is real for this run. The conservative
+bounds on the ratio are **1.45× to 2.30×**; the point estimate is quoted as `1.9×` and not to three
+figures, because Minestom's half-width is 20 % of its mean and a ratio cannot be more precise than
+its operands. This is the one row of the table from which a factor may be quoted at all.
 
-**The eight-thread row must not be quoted as a factor.** Its error, ±1 928 261 µs/op, is nearly four
-times its mean of 530 905. That is not a measurement of a cost; it is a measurement of the absence of
-one. What the row legitimately shows is a loss of predictability — Minestom's read time scatters over
-three orders of magnitude while Falco stays inside ±10 % — and for a server that is the worse of the
-two failures, because an unpredictable load latency is what a tick budget cannot absorb.
+**The four- and eight-thread rows must not be quoted as factors, and the same test disqualifies
+both.** At eight threads the half-width, ±1 928 261 µs/op, is 3.6 times the mean of 530 905. At four
+threads ±16 470 already exceeds the mean of 11 021 — 149 % of it — which puts the lower end of that
+interval below zero. A measurement whose interval contains zero does not constrain the value, so
+neither row supports a multiplier at any precision, and the `8.00×` these rows were previously
+summarised with has been withdrawn. What both rows legitimately show is the same thing, and it is
+the more interesting finding: **Minestom's read time stops being predictable under contention.** It
+scatters over three orders of magnitude while Falco stays inside ±10 % of its own mean at every
+thread count. For a server that is the worse of the two failures, because an unpredictable load
+latency is what a tick budget cannot absorb. Background load on the machine, which was not idle, is
+a candidate contributor to the width of those intervals and has not been ruled out.
 
-The same caution applies, more weakly, one row up, and this document states it where `STATUS.md`
-does not. At four threads Minestom's error of ±16 470 µs/op already exceeds its mean of 11 021, so
-**8.00× is a direction, not a stable factor either.** The only row in which Minestom's spread is
-smaller than its own mean is the two-thread row, 2 200 ± 445 against Falco's 1 181 ± 31. That row —
-1.86× — is the one number from this table that can be quoted as a factor without a footnote. Everything
-above it says that the built-in region file stops having a predictable cost, which is a stronger claim
-than any multiplier and a worse property to run a server on.
-
-One further honesty note, recorded in `anvil-chunk-loader.md` and worth repeating here: **the
-magnitude of the collapse is not explained.** Pure serialisation of a ~1 060 µs operation across four
-threads predicts roughly 4 200 µs, not 11 000, and certainly not the six-figure numbers at eight
-threads. The direction reproduces across independent runs; the mechanism behind the magnitude —
-lock convoying, scheduler interaction, page-cache behaviour under a held lock — has not been
-investigated. Do not quote the factor as if it were understood [5].
+One further honesty note, recorded in [Anvil Chunk Loader](Anvil-Chunk-Loader) and worth repeating
+here: **the magnitude of the collapse is not explained.** Pure serialisation of a ~1 060 µs operation
+across four threads predicts roughly 4 200 µs, not 11 000, and certainly not the six-figure numbers
+at eight threads. Both operands of that estimate come from the table above, so it is derived inside
+one session; the contended figures of the second run and of the two-fork control run are larger
+again, and the direction is the only thing all three sessions agree on. The mechanism behind the
+magnitude — lock convoying, scheduler interaction, page-cache behaviour under a held lock — has not
+been investigated. This is the reason the numbers above are read as a loss of predictability rather
+than as a cost: nobody here can say what the cost is [5].
 
 ## Why three stages
 
@@ -172,21 +199,59 @@ saveChunk:  clone sections  ->  encode + write NBT + deflate  ->  write sectors
             (chunk read lock)     (no lock at all)                 (region lock)
 ```
 
-`ChunkSaveStageBenchmark` exists to turn that design claim into a number rather than an intention. On
-a 24-section chunk with 200 distinct block states [4]:
+The lock structure itself is a **structural** claim and the strongest thing in this section: it is
+verifiable by reading `FalcoAnvilLoader#saveChunk` and needs no benchmark at all. What the benchmark
+adds is how much the lock-free part weighs. `ChunkSaveStageBenchmark` measures each stage on a
+24-section chunk with 200 distinct block states [4]:
 
-| Stage | Time | Lock held |
-| --- | ---: | --- |
-| Snapshot | 64 µs | chunk read lock |
-| Codec, without compression | 1 356 µs | none |
-| zlib compression | 2 701 µs | none |
-| Transfer | 17 µs | region lock |
+| Stage | Time | Lock held | Kind |
+| --- | ---: | --- | --- |
+| Snapshot | 64 µs | chunk read lock | measured (`snapshot`) |
+| NBT tree, without serialisation or compression | 1 356 µs | none | measured (`codecWithoutCompression`) |
+| NBT serialisation and zlib compression | 2 701 µs | none | **derived**: `codec` − `codecWithoutCompression` |
+| Transfer | 17 µs | region lock | measured (`transfer`) |
 
-**About 97 % of a save runs outside any lock**, and compression alone is 63 % of the whole operation.
-That second figure is the one that decided the optimisation target: it is why the loader defaults to
-zlib level 2 rather than the platform default 6 — 1.83× faster compression for roughly 3 % more
-stored bytes [4] — and why no effort went into the palette, which is a small fraction of the same
-path.
+<sub>`ChunkSaveStageBenchmark.snapshot` / `.codec` / `.codecWithoutCompression` / `.transfer`,
+`distinctStates = 200`, one thread, one fork with `-Xms1g -Xmx1g`, 5 warmup and 5 measurement
+iterations of 1 s per the class annotation, JMH 1.37, one 16-core machine recorded as not idle, no
+`results.json` committed. **No `±` was recorded for any row**, so no significance rule can be applied
+to this table and no ratio taken from it is defensible; read the four values as magnitudes. One fork:
+the `±` that is missing would in any case have covered only variance inside one JVM — see
+[Rationale: Measurement](Rationale-Measurement).</sub>
+
+Three things about that table have to be said before it is used.
+
+The third row is **derived**, not measured, and its label used to be wrong. `codec()` is
+`compress(serialize(encode(...)))` while `codecWithoutCompression()` is `encode(...)` alone — it
+returns a `CompoundBinaryTag` and never serialises it. Their difference therefore contains the NBT
+serialisation *and* the deflate, not the deflate alone, and it is labelled that way above. The value
+2 701 is correct for what it actually measures; what changed is what it is called.
+
+The benchmark also declares a `full()` method that performs the whole save, which exists precisely so
+the sum of the stages can be checked against the whole. **Its result is not published**, so nobody
+reading this can verify the decomposition. That is a gap in the evidence, not in the design.
+
+The share that runs outside a lock is therefore **about 98 %** — 64 + 17 = 81 µs locked against
+1 356 + 2 701 = 4 057 µs unlocked, on a 4 138 µs total — and NBT serialisation together with zlib is
+**about 65 %** of it. The figures previously stated here, 97 % and 63 %, are each a little more
+conservative than the rows above produce and their derivation is not recorded.
+<!-- TODO(maintainer): 97 % and 63 % do not follow from the four published rows (which give 98.0 %
+     and 65.3 %). Confirm whether `full` was used as the denominator, and publish the `full` row. -->
+That second share is the one that decided the optimisation target — it is why the loader defaults to
+zlib level 2 (`ChunkCompression.DEFAULT_LEVEL = 2`) rather than the platform default 6, and why no
+effort went into the palette, which is a small fraction of the same path. The figure usually attached
+to that choice, 1.83× faster compression for roughly 3 % more stored bytes, has **no run record**:
+the harness carries `ChunkSaveComparisonBenchmark.compressFalcoLevel` and `.compressMinestomLevel`
+for exactly this comparison, and neither of those two methods has ever been published, so no
+conditions and no uncertainty were kept for the figure. The same choice is quoted elsewhere at
+**2.4×** at 256 distinct states and **3.1×** at 1 024, with the same 3 % rider
+([Anvil Chunk Loader](Anvil-Chunk-Loader#measured-saving-a-chunk)). All three come from the same
+unrecorded design-time measurement, none of them is a result of the JMH suite, and they cannot be
+reconciled from anything committed. The direction is what carries: level 2 compresses faster than
+level 6 and stores a little more.
+<!-- TODO(maintainer): 1.83×, 2.4× and 3.1× are three factors for one decision, none with a run
+     record. One run of compressFalcoLevel / compressMinestomLevel settles it; until then either
+     figure set is a design-time note, not evidence. -->
 
 Three consequences of the split are worth stating explicitly, because each was a decision.
 
@@ -205,7 +270,10 @@ failures falls back to the writer lock so a chunk rewritten in a loop cannot sta
 A `ReadWriteLock` would have been the smaller change and was rejected for a specific reason: it
 blocks every reader of a region for the length of a payload write, which is precisely the property
 this loader exists to avoid. The alternative of deferring sector frees was rejected too — it brings
-the contention back through a shared counter and grows the files [4].
+the contention back through a shared counter and grows the files, and the format has no compaction
+[4]. **Both rejections are arguments from the mechanism, not measured comparisons**: neither variant
+was built, so nobody here can say what either would have cost. The variants and the reasoning are set
+out in full in [Rationale: Concurrency](Rationale-Concurrency).
 
 **Save stage 1 takes the chunk's read lock, not its write lock.** Minestom holds the write lock across
 the entire serialisation (`AnvilLoader.java:420-519`); Falco holds the read lock only long enough to
@@ -215,13 +283,14 @@ an allocation Minestom does not make — the palette representation is a value r
 allocates where Minestom mutates in place [5]. That trade is the whole point, and it is a trade.
 
 **`saveChunks` is overridden.** Chunks are grouped by region index, one task per region, bounded by a
-`Semaphore` sized to the available processors (`FalcoAnvilLoader#saveChunks`,
-`FalcoAnvilLoader.saveLimit`), with every result collected in `FalcoAnvilLoader#awaitAll`. This fixes
-two independent problems in the inherited default: the `Phaser` liveness defect described above, and
-the fact that one thread per chunk means every chunk of a region contends for that region's lock
-while all of their snapshots are alive at once. The bound is not cosmetic — file I/O does not unmount
-a virtual thread from its carrier, so unbounded virtual threads over file work do not scale and have
-to be bounded explicitly (recorded in [4] against JEP 444; not re-measured here).
+`Semaphore` of `Math.max(Runtime.getRuntime().availableProcessors(), 2)` permits
+(`FalcoAnvilLoader#saveChunks`, `FalcoAnvilLoader.saveLimit`), with every result collected in
+`FalcoAnvilLoader#awaitAll`. This fixes two independent problems in the inherited default: the
+`Phaser` liveness defect described above, and the fact that one thread per chunk means every chunk of
+a region contends for that region's lock while all of their snapshots are alive at once. The bound is
+a **judgement**, not a measured optimum — file I/O does not unmount a virtual thread from its
+carrier, so unbounded virtual threads over file work do not scale and have to be bounded explicitly
+(the reasoning is recorded in [4] against JEP 444; no bound other than this one was benchmarked).
 
 ### What the three stages do not buy
 
@@ -242,14 +311,16 @@ that meaning: in `retrieveChunk`, the consumer that receives the loader's result
 ```java
 if (chunk == null) {
     // Loader couldn't load the chunk, generate it
-    chunk = createChunk(chunkX, chunkZ);
-    chunk.onGenerate();
+    chunk = createChunk(chunkX, chunkZ);       // InstanceContainer.java:340
+    chunk.onGenerate();                        // :341
 }
-cacheChunk(chunk);
+cacheChunk(chunk);                             // :346
 ```
 
-(`instance/InstanceContainer.java:335-347`). The generated replacement is a normal, dirty, cached
-chunk. The next `saveChunk` writes it over the stored bytes.
+(`instance/InstanceContainer.java:335-347`; the three `EventsJFR.newChunkGeneration` calls
+interleaved with those lines are elided, as they change nothing about the control flow). The
+generated replacement is a normal, dirty, cached chunk. The next `saveChunk` writes it over the
+stored bytes.
 
 `AnvilLoader.loadChunk` collapses every failure into that path:
 
@@ -327,7 +398,7 @@ this shape:
   `c.<x>.<z>.mcc` next to the region file instead of in the sectors [2]. Minestom does not implement
   this. `Check.stateCondition(sectorCount >= SECTOR_1MB, ...)` at `RegionFile.java:102` throws
   `IllegalStateException` with the message *Chunk data is too large to fit in a region file*, and it
-  propagates out of `saveChunk`'s `IOException`-only catch (`AnvilLoader.java:402`), so an oversized
+  propagates out of `saveChunk`'s `catch (IOException)` at `AnvilLoader.java:401`, so an oversized
   chunk simply cannot be saved at all. Falco writes the external file, sets
   `ChunkCompression.EXTERNAL_FLAG = 0x80`, and deletes a stale `.mcc` when a chunk shrinks again.
 
@@ -378,8 +449,8 @@ plains.
 `BiomePaletteResolver#toId` substitutes plains and reports the name once. So the chunk survives, and
 the surrounding world survives — but **the unknown block does not survive the round trip.** It is air
 on load and it is air on the next save. The same is true of the biome, which becomes plains. This is
-listed in `STATUS.md` under known deviations from vanilla with exactly that framing: "better than
-discarding the chunk, but not what a data fixer does" [4].
+listed in [Project Status](Project-Status) under known deviations from vanilla with exactly that
+framing: "better than discarding the chunk, but not what a data fixer does" [4].
 
 The difference from Minestom is therefore one block state against one chunk, plus a log line and a
 counter against silence. That is a real improvement and it is not the same thing as preservation. A
@@ -406,10 +477,10 @@ behaviour and is documented as such above.
 
 The loader is worth having when several threads read chunks of the same region concurrently, when a
 read failure must stay visible rather than be silently replaced by a generated chunk, and when a
-world may contain blocks or biomes the server does not know. It is worth less than nothing when
-chunks are loaded one at a time — it is measurably slower there — and it is the wrong tool for a
-world that has to remain interchangeable with vanilla, because it drops every chunk-level tag it does
-not itself write.
+world may contain blocks or biomes the server does not know. It buys nothing when chunks are loaded
+one at a time — the single-thread row resolves no advantage in either direction and Falco's mean is
+the higher one — and it is the wrong tool for a world that has to remain interchangeable with
+vanilla, because it drops every chunk-level tag it does not itself write.
 
 It is also opt-in by construction. Nothing switches to it: a server keeps whatever loader it uses
 until it constructs a `FalcoAnvilLoader` explicitly, or passes a `ChunkLoaderFactory` to the map
@@ -434,14 +505,18 @@ public type of the package is `@ApiStatus.Experimental` [5].
    chunk-level tag set (`DataVersion`, `xPos`, `zPos`, `yPos`, `Status`, `sections`,
    `block_entities`, `Heightmaps`, `structures`, `block_ticks`, `fluid_ticks`) and for the
    `palette` / `data` layout of a section.
-4. **`STATUS.md`** — this repository. The working record: benchmark results with their conditions,
-   the decision table, the defects found and fixed, and the claims that were investigated and
-   refuted.
-5. **`docs/anvil-chunk-loader.md`** — this repository. The loader in detail: the twenty-row comparison
+4. **[Project Status](Project-Status)** — the working record: benchmark results with their
+   conditions, the decision table, the defects found and fixed, and the claims that were investigated
+   and refuted.
+5. **[Anvil Chunk Loader](Anvil-Chunk-Loader)** — the loader in detail: the twenty-row comparison
    with the built-in loader, the error-handling contract, the logging schema and the explicit list of
-   what the loader does not do.
-6. **`docs/benchmarks.md`** — this repository. Benchmark methodology, what each benchmark measures,
-   and the standing caveats about what the numbers are not.
+   what the loader does not do. Falco sources referenced by member name live under
+   https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/.
+6. **[Benchmarking](Benchmarking)** — benchmark methodology, what each benchmark measures, and the
+   standing caveats about what the numbers are not.
+   [Rationale: Measurement](Rationale-Measurement) carries the meaning of `±` and the per-class run
+   configurations. Benchmark sources:
+   https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-benchmarks/src/jmh/java.
 7. **Hephaistos** — `RegionFile.kt`, named by Minestom's own `RegionFile` class javadoc
    (`RegionFile.java:23`) as its reference implementation, at
    https://github.com/Minestom/Hephaistos/blob/master/common/src/main/kotlin/org/jglrxavpok/hephaistos/mca/RegionFile.kt.

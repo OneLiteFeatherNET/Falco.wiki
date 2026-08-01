@@ -6,10 +6,22 @@ do, and what would somebody evaluating it need to know before depending on it? T
 answers those three questions from the sources, and it names the places where the honest answer is
 "we do not know" or "this is worse".
 
+Three kinds of statement appear below and are marked wherever the difference matters. A **structural**
+claim is read in the source of one implementation or the other and names the file, the member and,
+for Minestom, the line — it says what the code does, and it is the only kind this page has in
+quantity. A **judgement** is an argument from the properties of the design that nobody measured, and
+it says so. A **measured** claim would name its benchmark, its parameters and its spread; there is
+not one on this page, and the section that explains why is
+[No speed gain is claimed](#no-speed-gain-is-claimed). One figure below looks like a measurement and
+is not treated as one — the sync-map factor quoted from the prior investigation, which came from a
+standalone probe outside this repository and is disowned in the sentence that carries it.
+
 The prior investigation is [Research: Instance Container](Research-Instance-Container)
 and it is binding here: everything below either follows from it or corrects it against the code as
 it now stands. Minestom references are to version `2026.06.20-26.1.2`, the version this repository
-compiles against [1].
+compiles against [1]. That version is not pinned here directly: `settings.gradle.kts` declares
+`minestom` `withoutVersion()` and takes it from `net.onelitefeather:mycelium-bom:1.7.2`, whose
+`dependencyManagement` pins exactly that string.
 
 ## The question that was asked, and the answer that came back
 
@@ -26,8 +38,10 @@ halves of it survived contact with the code:
   instance at all.
 
 What was actually built is therefore much narrower than what was asked for, and the narrowing is the
-point. The module is one class that solves one problem — a world that cleans up after itself when it
-is unregistered — plus the chunk subclass that problem drags along.
+point. The module started as one class solving one problem — a world that cleans up after itself when
+it is unregistered — plus the chunk subclass that problem drags along. It has since grown a generator
+path (`e45d695`) and a fix for a load-versus-unload race, both described below; it has not grown a
+performance claim, and the section that says so is the one to read before depending on it.
 
 Note that [Project Status](Project-Status) still records this under *Investigated and deliberately not
 built* ("Own `InstanceContainer`: **Not built**"). That row was written before `cee5f94` added the
@@ -38,51 +52,63 @@ that got built is not a container replacement.
 ## What the platform permits
 
 Whether a part of Minestom can be replaced at all is decided by sealed-ness, and it has to be checked
-rather than guessed. `Palette` cannot be replaced: `javap -v` on
-`net.minestom.server.instance.palette.Palette` shows a `PermittedSubclasses` attribute naming
-`PaletteImpl`, so a foreign implementation is a hard compiler error [1].
+rather than guessed. `Palette` cannot be replaced: `instance/palette/Palette.java:29` declares
+`public sealed interface Palette permits PaletteImpl`, so a foreign implementation is a hard
+compiler error. The same fact is visible in the binary as a `PermittedSubclasses` attribute naming
+`PaletteImpl`, which is how it was first checked, with `javap -v` [1].
 
-`Instance` and `InstanceContainer` carry no such attribute. Verified the same way against the jar of
-`2026.06.20-26.1.2`:
+`Instance` and `InstanceContainer` are not sealed. Read from the sources jar of
+`2026.06.20-26.1.2`, with the class-file attribute checked against the corresponding binary jar:
 
-| Type | Declaration | `PermittedSubclasses` |
+| Type | Declaration as written | `PermittedSubclasses` in the class file |
 | --- | --- | --- |
-| `net.minestom.server.instance.palette.Palette` | `public interface` | present, permits `PaletteImpl` |
-| `net.minestom.server.instance.Instance` | `public abstract class` | absent |
-| `net.minestom.server.instance.InstanceContainer` | `public class` | absent |
+| `net.minestom.server.instance.palette.Palette` | `public sealed interface Palette permits PaletteImpl` (`instance/palette/Palette.java:29`) | present, permits `PaletteImpl` |
+| `net.minestom.server.instance.Instance` | `public abstract class Instance implements …` (`instance/Instance.java:82`) | absent |
+| `net.minestom.server.instance.InstanceContainer` | `public class InstanceContainer extends Instance` (`instance/InstanceContainer.java:61`) | absent |
 
 More than that, the platform invites it. The class comment on `Instance` reads: *"WARNING: when
 making your own implementation registering the instance manually is required with
 `InstanceManager#registerInstance(Instance)`, and you need to be sure to signal the `ThreadDispatcher`
-of every partition/element changes."* [1] That sentence is doing two jobs — it grants permission, and
-it moves the partition bookkeeping onto the implementer. `FalcoInstance` does that bookkeeping in
-`cacheChunk` (`dispatcher().createPartition(chunk)`) and in `unloadChunk`
-(`dispatcher().deletePartition(chunk)`).
+of every partition/element changes."* (`instance/Instance.java:78-80`) [1] That sentence is doing two
+jobs — it grants permission, and it moves the partition bookkeeping onto the implementer.
+`FalcoInstance` does that bookkeeping in `cacheChunk` (`dispatcher().createPartition(chunk)`) and in
+`unloadChunk` (`dispatcher().deletePartition(chunk)`).
 
-`Instance` declares 19 abstract methods and contributes the rest — world border, weather, clocks,
-entity tracker, scheduler, event node, snapshots — for free from its 1 142 lines. `InstanceContainer`
-adds 776 lines on top of that. Starting from `Instance` rather than from the container means writing
-those 19 methods and inheriting nothing that has to be worked around.
+`Instance` declares 19 abstract methods — countable in the sources jar, from
+`setBlock` at `instance/Instance.java:213` to `isInVoid` at `:435` — and contributes the rest, world
+border, weather, clocks, entity tracker, scheduler, event node, snapshots, for free from its 1 142
+lines. `InstanceContainer` adds 776 lines on top of that. Starting from `Instance` rather than from
+the container means writing those 19 methods and inheriting nothing that has to be worked around.
 
 ## The four places where a foreign instance quietly behaves differently
 
-Seven sites in Minestom name the concrete `InstanceContainer` type. Three of them are inside
-`SharedInstance.areLinked` and are covered below. The other four decide behaviour, and none of them
-raises anything for a foreign type — they take the other branch and continue.
+Exactly seven lines in Minestom `2026.06.20-26.1.2` test `instanceof InstanceContainer`, and they can
+be enumerated with one grep over the sources jar. Three of them are the branches of
+`SharedInstance.areLinked` (`instance/SharedInstance.java:143`, `:145`, `:154` — the last tests both
+of its operands, so a grep for occurrences rather than lines returns eight) and are covered below.
+The other four decide behaviour, and none of them raises anything for a foreign type — they take the
+other branch and continue.
 
 | Site | What happens to a foreign instance |
 | --- | --- |
-| `InstanceManager.unregisterInstance` | Chunks stay loaded and their tick partitions stay alive |
-| `SharedInstance` (field, constructor, `areLinked`) | Cannot be constructed at all — a compile error |
-| `Chunk` constructor | Every chunk gets an empty shared-instance list |
-| `ChunkBatch.updateChunk`, `AbsoluteBlockBatch` | `refreshLastBlockChangeTime()` is not called |
+| `InstanceManager.unregisterInstance` (`instance/InstanceManager.java:121`) | Chunks stay loaded and their tick partitions stay alive |
+| `Chunk` constructor (`instance/Chunk.java:74`) | Every chunk gets an empty shared-instance list |
+| `ChunkBatch.updateChunk` (`instance/batch/ChunkBatch.java:235`) | `refreshLastBlockChangeTime()` is not called |
+| `AbsoluteBlockBatch` (`instance/batch/AbsoluteBlockBatch.java:144`) | the same |
+
+A fifth restriction is not an `instanceof` test at all but a parameter type, and it behaves the
+opposite way: `SharedInstance` holds an `InstanceContainer` field and takes one in its constructor, so
+a `FalcoInstance` cannot back a shared instance and the attempt does not compile. It is covered below
+alongside `areLinked` because the two together decide the same question.
 
 Silent divergence is worse than a compile error, because it surfaces as a bug much later and
 somewhere else. That is the single sentence the whole module is built around.
 
 ### `unregisterInstance` leaks every chunk, and that is why this module exists
 
-`InstanceManager.unregisterInstance(Instance)` reads, in full [1]:
+The body of `InstanceManager.unregisterInstance(Instance)`, after a `Check.stateCondition` that
+refuses to unregister an instance with online players, is this and nothing else
+(`instance/InstanceManager.java:116-129`) [1]:
 
 > ```java
 > synchronized (instance) {
@@ -108,12 +134,20 @@ from the manager and nothing will ever reach it again, while every chunk it ever
 alive, still holding its sections and its entities, and still registered as a tick partition with the
 global dispatcher.
 
-`FalcoInstance#unregister(InstanceManager)` is the answer, and it is nine lines:
+`FalcoInstance#unregister(InstanceManager)` is the answer:
 
 ```java
 public void unregister(InstanceManager instanceManager) {
     if (isRegistered()) instanceManager.unregisterInstance(this);
-    for (Chunk chunk : List.copyOf(this.chunks.values())) unloadChunk(chunk);
+    for (int pass = 0; pass < UNREGISTER_PASSES; pass++) {
+        for (Long index : List.copyOf(this.loadingChunks.keySet())) discardRunningLoad(index);
+        for (Chunk chunk : List.copyOf(this.chunks.values())) unloadChunk(chunk);
+        if (this.loadingChunks.isEmpty() && this.chunks.isEmpty()) {
+            this.generationForks.clear();
+            return;
+        }
+    }
+    // …clears the forks and logs a warning naming what was left behind
 }
 ```
 
@@ -123,6 +157,16 @@ container. Then it performs the unload the manager skipped. `FalcoInstance#unloa
 whole job: it removes the chunk from the map, sends `UnloadChunkPacket` to its viewers, fires
 `InstanceChunkUnloadEvent`, removes the entities the tracker reports for that chunk, clears the
 chunk's loaded flag and deletes the tick partition.
+
+Walking the chunk map alone is not enough, which is why the loop is there. A chunk that is still
+being loaded is not in that map yet, so a load finishing afterwards would publish into an instance
+nothing can reach any more. Every running load is therefore claimed first — `discardRunningLoad`
+takes the slot out of `loadingChunks`, and a loading thread publishes only while its own future is
+still the entry for that position, so a claimed load throws its result away instead. The sweep is
+bounded by `UNREGISTER_PASSES` and reports what it left behind rather than looping until the world
+stops changing, because a shutdown that never returns is worse than one that names a leak. That bound
+is a **judgement**: a caller that keeps requesting chunks while unregistering is out of contract, and
+the module does not try to win that race.
 
 Two honest caveats about this design.
 
@@ -146,10 +190,11 @@ harmless so it is safe as a shutdown step that may run more than once.
 
 ### Shared instances: refused by the compiler, which is the good outcome
 
-`SharedInstance` holds `private final InstanceContainer instanceContainer` and its constructor is
-`SharedInstance(UUID, InstanceContainer)`. `InstanceManager.createSharedInstance(InstanceContainer)`
-has the same parameter type [1]. A `FalcoInstance` therefore cannot back a shared instance, and the
-attempt does not compile.
+`SharedInstance` holds `private final InstanceContainer instanceContainer`
+(`instance/SharedInstance.java:22`) and its constructor is `SharedInstance(UUID, InstanceContainer)`
+(`:24`). `InstanceManager.createSharedInstance(InstanceContainer)` has the same parameter type
+(`instance/InstanceManager.java:98`) [1]. A `FalcoInstance` therefore cannot back a shared instance,
+and the attempt does not compile.
 
 That is the one branch of the four that behaves well. A compile error at the call site is exactly
 what should happen when a feature is unavailable, and no work was done to route around it. The module
@@ -160,7 +205,8 @@ documents the limitation on `FalcoInstance` and in its `package-info.java` and l
 
 ### The chunk constructor and the empty viewer list
 
-`Chunk`'s constructor computes the shared instances whose players must also see the chunk [1]:
+`Chunk`'s constructor computes the shared instances whose players must also see the chunk
+(`instance/Chunk.java:74-76`) [1]:
 
 ```java
 final List<SharedInstance> shared = instance instanceof InstanceContainer instanceContainer ?
@@ -177,7 +223,8 @@ shared instances would re-open this one.
 
 ### The batches and `refreshLastBlockChangeTime`
 
-`ChunkBatch.updateChunk` and `AbsoluteBlockBatch` both contain the same shape, with a `FIXME` from
+`ChunkBatch.updateChunk` (`instance/batch/ChunkBatch.java:235-238`) and `AbsoluteBlockBatch`
+(`instance/batch/AbsoluteBlockBatch.java:144-147`) both contain the same shape, with a `FIXME` from
 Minestom's own authors sitting on it [1]:
 
 ```java
@@ -200,28 +247,31 @@ The research document flagged a second obstacle next to the four `instanceof` si
 lifecycle hooks are `protected` and unreachable from a foreign package."* This is the finding that
 decided the shape of the module.
 
-`net.minestom.server.instance.Chunk` declares [1]:
+`net.minestom.server.instance.Chunk` declares the following, at three separate places in the file
+rather than as one block [1]:
 
 ```java
-protected volatile boolean loaded = true;
+protected volatile boolean loaded = true;   // Chunk.java:59
 
-protected void onLoad() {}
+protected void onLoad() {}                  // :273
 
-protected void unload() {
+protected void unload() {                   // :308
     this.loaded = false;
 }
 ```
 
-Three properties of those nine lines matter together. The hooks are `protected` with no public
+Three properties of those declarations matter together. The hooks are `protected` with no public
 equivalent, so nothing outside `net.minestom.server.instance` can call them. `loaded` starts at
-`true`. And `Chunk#isLoaded()` — which is what every `ChunkUtils.isLoaded` overload in Minestom reads,
-and through them a large amount of entity, viewer and block code — returns that field verbatim. An
+`true`. And `Chunk#isLoaded()` at `:266` — which is what every `ChunkUtils.isLoaded` overload in
+Minestom reads, and through them a large amount of entity, viewer and block code — returns that field
+verbatim. An
 instance in a foreign package therefore cannot ever mark a chunk as unloaded, and a chunk it drops
 keeps telling the rest of the server it is loaded for as long as anything holds a reference to it.
 
 A subclass in this module re-exposes the two hooks as `markLoaded()` and `markUnloaded()`. That is the
-whole of `FalcoChunk` apart from one override. Reflection with `setAccessible` was rejected: it would
-break on the next JDK that closes the door, it needs an open module or a JVM flag from every
+whole of `FalcoChunk` apart from one override. Reflection with `setAccessible` was rejected **on
+reasoning from the platform, not on a measurement** — no reflective variant was built or timed: it
+would break on the next JDK that closes the door, it needs an open module or a JVM flag from every
 consumer, and it would hide the coupling instead of naming it. `FalcoChunkTest` checks the barrier
 directly — `testMarkLoadedIsCallableFromOutsideTheMinestomPackage` and
 `testMarkUnloadedReachesTheProtectedHook` exist to fail if the access ever changes.
@@ -237,7 +287,7 @@ be rejected — or, worse, accepted by an earlier version and then be unloadable
 
 There is a member with exactly the same problem that is easy to miss, and it decided which class
 `FalcoChunk` extends. `Chunk` declares the block setter that carries a placement and a destruction as
-`protected abstract` [1]:
+`protected abstract` (`instance/Chunk.java:99-101`) [1]:
 
 ```java
 protected abstract void setBlock(int x, int y, int z, Block block,
@@ -245,7 +295,8 @@ protected abstract void setBlock(int x, int y, int z, Block block,
                                  @Nullable BlockHandler.Destroy destroy);
 ```
 
-`DynamicChunk` widens exactly that method to `public` [1]. Since an instance implementation *must*
+`DynamicChunk` widens exactly that method to `public` (`instance/DynamicChunk.java:75-77`) [1]. Since
+an instance implementation *must*
 call it — it is the only way to hand a placement or a destruction down to the block handler, and
 `placeBlock` and `breakBlock` are meaningless without it — extending `DynamicChunk` rather than
 `Chunk` settles this barrier at the same time as the other two. That is why `FalcoInstance#writeBlock`
@@ -266,21 +317,22 @@ The reason the module makes no throughput claim is structural. Chunk and entity 
 by the instance. `ServerProcessImpl.serverTick` does this [1]:
 
 ```java
-// Tick all instances
+// Tick all instances                                    // ServerProcessImpl.java:309
 for (Instance instance : instance().getInstances()) {
     try { instance.tick(milliStart); } catch (Exception e) { exception().handleException(e); }
 }
-// Tick all chunks (and entities inside)
-dispatcher().updateAndAwait(nanoStart);
+// Tick all chunks (and entities inside)                 // :317
+dispatcher().updateAndAwait(nanoStart);                  // :318
 ```
 
 `Instance#tick` handles the scheduler, world age, clocks, weather, the tick event and the world
 border, and no chunks. Chunks and entities are ticked by
-`ThreadDispatcher<Chunk, Entity> dispatcher`, a single field on `ServerProcessImpl` shared by every
-instance on the server, constructed as
+`ThreadDispatcher<Chunk, Entity> dispatcher`, a single field on `ServerProcessImpl` (`:72`) shared by
+every instance on the server, constructed at `:100` as
 `ThreadDispatcher.dispatcher(ThreadProvider.counter(), ServerFlag.DISPATCHER_THREADS)` — and
-`ServerFlag.DISPATCHER_THREADS` is `intProperty("minestom.dispatcher-threads", 1)`, so it defaults to
-one thread [1]. Replacing the instance changes none of that. A server that wants parallel ticking
+`ServerFlag.DISPATCHER_THREADS` is `intProperty("minestom.dispatcher-threads", 1)`
+(`ServerFlag.java:20`), so it defaults to one thread [1]. Replacing the instance changes none of
+that. A server that wants parallel ticking
 raises the dispatcher thread count; that works identically with `InstanceContainer` and with
 `FalcoInstance`, and neither of them can influence it.
 
@@ -294,9 +346,10 @@ Three differences follow from comparing the two implementations line by line. No
 measured, and none of them should be quoted as a factor.
 
 **The block write path takes a narrower lock.** `InstanceContainer.UNSAFE_setBlock` is declared
-`private synchronized void`, so it holds the monitor of the whole instance for its entire body —
-which includes the chunk write lock, the placement-rule evaluation and the recursive neighbour
-updates [1]. Every block write anywhere in the world therefore queues behind every other one.
+`private synchronized void` at `instance/InstanceContainer.java:149`, so it holds the monitor of the
+whole instance for its entire body — which includes `chunk.lockWriteLock()` at `:159`, the
+placement-rule evaluation and the recursive neighbour updates [1]. Every block write anywhere in the
+world therefore queues behind every other one.
 `FalcoInstance#writeBlock` takes only `chunk.lockWriteLock()`, and takes it around the placement rule
 and the `chunk.setBlock` call alone; the neighbour updates happen after the lock is released,
 explicitly so that acquiring a second chunk's lock while holding the first cannot deadlock. Two
@@ -305,22 +358,28 @@ workload is unknown — there is no benchmark, and it is entirely possible that 
 is single-threaded by default never contends for that monitor at all.
 
 **The `currentlyChangingBlocks` map of the container is guarded inconsistently.** It is a plain
-`java.util.HashMap`. It is read (`isAlreadyChanged`) and written inside `UNSAFE_setBlock`, under the
-instance monitor. It is cleared in `tick(long)` under a *different* lock, the `changingBlockLock`
-`ReentrantLock`, which nothing else takes [1]. The two accesses are therefore not mutually exclusive:
+`java.util.HashMap`, declared at `instance/InstanceContainer.java:81`. It is read through
+`isAlreadyChanged` (`:164`, defined at `:718`) and written (`:169`) inside `UNSAFE_setBlock`, under
+the instance monitor. It is cleared in `tick(long)` at `:706` under a *different* lock, the
+`changingBlockLock` `ReentrantLock` declared at `:80`, which nothing else in the class takes [1]. The
+two accesses are therefore not mutually exclusive:
 a tick clearing the map can run concurrently with a block write mutating it, on a non-thread-safe
 map. `FalcoInstance` uses a `ConcurrentHashMap` and no second lock, which removes the case rather
 than narrowing it. This is a defect in Minestom read from the source; it has not been reproduced with
 a probe here, and no claim is made about how often it would bite.
 
 **The chunk map is a different structure, with no number attached.** `InstanceContainer` holds its
-chunks in `Long2ObjectSyncMap<Chunk>` from `space.vectrix.flare:flare-fastutil:2.0.1`, which is a
-port of Go's `sync.Map` — its own Javadoc cites `https://golang.org/src/sync/map.go` [2]. It splits
-into a lock-free `read` map and a `dirty` map behind an implicit lock; after a promotion has emptied
-the dirty map, the next write calls `dirtyLocked()`, which allocates a fresh backing map and copies
-every non-expunged entry of the read map into it [2]. That is O(number of loaded chunks) on a write,
-and chunk loading and unloading are writes. `FalcoInstance` uses a plain `ConcurrentHashMap<Long,
-Chunk>` instead, which boxes the key and gives that up in exchange.
+chunks in `Long2ObjectSyncMap<Chunk>` (`instance/InstanceContainer.java:77`) from
+`space.vectrix.flare:flare-fastutil:2.0.1`, which is a port of Go's `sync.Map` — its own Javadoc
+cites `https://golang.org/src/sync/map.go` at `Long2ObjectSyncMap.java:64` [2]. It splits into a
+lock-free `read` map and a `dirty` map behind an implicit lock; after a promotion has emptied the
+dirty map, the next write calls `dirtyLocked()` (`Long2ObjectSyncMapImpl.java:487-495`), which
+allocates a fresh backing map and copies every non-expunged entry of the read map into it [2]. That
+one write is O(number of loaded chunks) — not every write, only the first after a promotion — and
+chunk loading and unloading are writes. `FalcoInstance` uses a plain `ConcurrentHashMap<Long, Chunk>`
+instead, which boxes the key and gives that up in exchange. How often the rebuild is actually hit
+under chunk streaming is not established here; that is a claim about the access pattern, and the
+access pattern was not measured.
 
 The prior investigation reports the sync map as "up to 19.8× slower in the measured access pattern".
 **That figure is not reproducible from this repository** — it came from a standalone probe outside
@@ -332,13 +391,6 @@ which one wins for chunk streaming. If that ever matters, it needs a benchmark, 
 
 Each of these is a refusal rather than a gap that nobody got round to, and each throws or fails to
 compile rather than degrading quietly.
-
-**World generation.** `generator()` returns `null` always, `setGenerator(Generator)` throws
-`FalcoInstanceException` for anything but `null`, and `generateChunk` always throws. Storing a
-generator that nothing would ever call is the worse option: the world would come out empty with no
-hint as to why. A world here comes from its `ChunkLoader` or stays empty. The research document
-recommended leaving the generator path out of a first version and that recommendation was followed
-literally. This is the single largest reason to keep using `InstanceContainer`.
 
 **Shared instances.** Refused by the compiler, as described above. Not worked around.
 
@@ -355,23 +407,53 @@ The `Instance` API surface that is not listed here is inherited from `Instance` 
 border, weather, clocks, entity tracker, scheduler, event node, snapshots — and behaves exactly as it
 does for any other instance, because none of it is overridden.
 
+## World generation, which the first version refused and this one does not
+
+An earlier revision of this page recorded world generation under the refusals: `generator()` returned
+`null`, `setGenerator` threw for anything but `null`, and `generateChunk` always threw. That was
+accurate for `cee5f94` and it is no longer accurate. Commit `e45d695` implemented the path, and the
+row belongs in this section rather than in the one above.
+
+`FalcoInstance` keeps a `volatile @Nullable Generator generator` field, `setGenerator` stores it and
+`generator()` returns it. `createChunk` applies it to a chunk no `ChunkLoader` knew about, and only
+when `chunk.shouldGenerate()`; without a generator such a chunk stays empty, which is a world of air
+rather than a failure. `generateChunk(int, int, Generator)` loads the chunk first and applies the
+generator on top of what is already there, off the calling thread.
+
+The one difference from `InstanceContainer` worth stating is in failure handling, and it is
+**structural** rather than measured. `FalcoInstance#applyGenerator` clones every section's block and
+biome palette into a `GeneratorImpl.GenSection[]`, hands the generator those clones, and copies them
+back over the live palettes under the chunk's write lock only after `generate` has returned. A
+generator that throws therefore publishes nothing: the chunk is byte-for-byte what it was and the
+caller's future fails with the generator's own exception. `InstanceContainer.generateChunk(Chunk,
+Generator)` at `instance/InstanceContainer.java:411` builds its `GenSection[]` from
+`section.blockPalette()` and `section.biomePalette()` directly rather than from clones (`:413-417`),
+so the generator writes into the live palettes, and it catches `Throwable` into the server's
+exception manager (`:458-460`). A generator that fails halfway therefore leaves a chunk that is half
+built, published, reported as loaded, and a caller of `loadChunk` that is told nothing. Holding the
+write lock only for the commit is a consequence of Falco's staging and not the reason for it —
+neither implementation holds the chunk's write lock across the generator itself; Minestom takes it
+only for `applyGenerationData` (`:494`) and `applyFork` (`:478`). No measurement is claimed for
+either property.
+
 ## When to keep using `InstanceContainer`
 
-Use Minestom's container if the world is generated rather than loaded, if it backs a `SharedInstance`,
-or if block batches are part of how the world is built. Those are the three things this module cannot
-do, and two of them will tell you at compile time.
+Use Minestom's container if it backs a `SharedInstance`, or if block batches are part of how the
+world is built. Those are the two things this module cannot do, and one of them will tell you at
+compile time.
 
-Consider `FalcoInstance` if the world comes from a `ChunkLoader`, if instances are created and
-destroyed at runtime — a lobby rotation, a per-match arena, anything where `unregisterInstance` is
-called more than once over the life of the process — and if you are willing to call
-`FalcoInstance#unregister` instead of the manager's method. The leak that fixes is the entire
-argument for the module. Everything else in it is either the machinery that fix requires or a
-smaller, more legible version of code that already existed.
+Consider `FalcoInstance` if instances are created and destroyed at runtime — a lobby rotation, a
+per-match arena, anything where `unregisterInstance` is called more than once over the life of the
+process — and if you are willing to call `FalcoInstance#unregister` instead of the manager's method.
+The leak that fixes is the entire argument for the module. Everything else in it is either the
+machinery that fix requires or a smaller, more legible version of code that already existed.
 
 The module is marked `@ApiStatus.Experimental` throughout and its API may still change in a minor
-release. It is covered by 23 tests, all of which run against a real server process through Cyano's
-`MicrotusExtension` rather than against a mock, because the property being tested is that Minestom
-accepts the type as an instance — and a mock proves nothing about that.
+release. It carries 36 tests across five classes — `FalcoInstanceTest` (13), `FalcoInstanceGeneratorTest`
+(10), `FalcoInstanceUnloadTest` (6), `FalcoChunkTest` (4) and `FalcoInstanceLoadRaceTest` (3) — all of
+which run against a real server process through Cyano's `MicrotusExtension` rather than against a
+mock, because the property being tested is that Minestom accepts the type as an instance, and a mock
+proves nothing about that.
 
 ## Sources
 
@@ -391,7 +473,10 @@ accepts the type as an instance — and a mock proves nothing about that.
    `net/minestom/server/utils/chunk/ChunkUtils.java` (`isLoaded`),
    `net/minestom/server/ServerProcessImpl.java` (`dispatcher`, `serverTick`),
    `net/minestom/server/ServerFlag.java` (`DISPATCHER_THREADS`),
-   `net/minestom/server/instance/palette/Palette.java` (`PermittedSubclasses`, via `javap -v`).
+   `net/minestom/server/instance/generator/GeneratorImpl.java` (`GenSection`, `UnitImpl`, `chunk`),
+   `net/minestom/server/instance/palette/Palette.java` (the `sealed … permits` declaration, and the
+   `PermittedSubclasses` attribute via `javap -v`). How that version is resolved rather than pinned
+   is stated in the opening section.
 2. **flare-fastutil**, `space.vectrix.flare:flare-fastutil:2.0.1`, read from the published sources
    jar: `space/vectrix/flare/fastutil/Long2ObjectSyncMap.java` (interface Javadoc) and
    `Long2ObjectSyncMapImpl.java` (`dirtyLocked`, `missLocked`, `promoteLocked`). The implementation
@@ -404,8 +489,12 @@ accepts the type as an instance — and a mock proves nothing about that.
 4. **Status — Anvil chunk loader and light engine**, [Project Status](Project-Status) in this
    repository — the working record, including the *What can and cannot be replaced* section and the
    *Investigated and deliberately not built* verdict on `InstanceContainer`.
-5. **`falco-instance` sources and tests** in this repository:
-   `falco-instance/src/main/java/net/onelitefeather/falco/instance/FalcoInstance.java`,
-   `FalcoChunk.java`, `FalcoInstanceException.java`, `package-info.java`, and
-   `falco-instance/src/test/java/net/onelitefeather/falco/instance/FalcoInstanceUnloadTest.java`,
-   `FalcoInstanceTest.java`, `FalcoChunkTest.java`.
+5. **`falco-instance` sources and tests**, under
+   https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-instance:
+   `src/main/java/net/onelitefeather/falco/instance/FalcoInstance.java` (`unregister`,
+   `discardRunningLoad`, `retrieveChunk`, `completeLoad`, `createChunk`, `applyGenerator`,
+   `writeBlock`, `requireFalcoChunk`, `UNREGISTER_PASSES`), `FalcoChunk.java` (`markLoaded`,
+   `markUnloaded`, `copy`), `FalcoInstanceException.java`, `package-info.java`, and the five test
+   classes under `src/test/java/net/onelitefeather/falco/instance/`: `FalcoInstanceTest`,
+   `FalcoInstanceGeneratorTest`, `FalcoInstanceUnloadTest`, `FalcoChunkTest` and
+   `FalcoInstanceLoadRaceTest`.

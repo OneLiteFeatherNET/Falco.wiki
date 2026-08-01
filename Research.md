@@ -1,20 +1,66 @@
 # Research notes
 
-Findings from the multi-agent investigations run while building the experimental Anvil chunk loader
-and the instance. They are kept because each one answers a question that cost real effort to answer
-and that will be asked again: *can we replace this part of Minestom, and is it worth it?*
+Findings from the investigations run while building the experimental Anvil chunk loader and the
+instance. They are kept because each one answers a question that cost real effort to answer and that
+will be asked again: *can we replace this part of Minestom, and is it worth it?* This page says what
+the five documents are, how they were produced, and how much weight a reader should give them. It is
+not itself a source for any claim; every fact lives in the document that established it.
 
-Every claim in these documents was verified against the sources of Minestom `2026.06.20-26.1.2` or
-by compiling and running probe code against that jar. Where a number is a measurement, the document
-says so and names the probe. Where the agents disagreed, both positions are recorded rather than
-silently resolved.
+## How these documents were produced, and what that licenses
+
+Each was written by agents, not by a person reading the code by hand and not by the benchmark
+harness. The two methods used were: reading the Minestom sources at `2026.06.20-26.1.2` (the sources
+jar from the Gradle cache, 1 454 files), and compiling and running probe code against the binary jar
+of that version. The probes live outside this repository and are not checked in. Stating that plainly
+matters more than it costs, because it decides exactly how far each kind of finding carries.
+
+**The structural findings carry.** *`Light` is not sealed. `EntityTracker` is.
+`InstanceManager.unregisterInstance` takes an `instanceof InstanceContainer` branch and skips the
+cleanup for anything else. `Chunk#onLoad` and `Chunk#unload` are `protected`, so any subclass in any
+package may call them on `this`.* Every one of those is checkable in ten minutes by anyone with the
+same jar, and several were re-checked against it while this page was written. They do not depend on
+who ran the investigation or on what machine.
+
+**The numbers do not carry.** Every figure in these documents — 5.8×, 12×, 19.8×, 2.2 ms per chunk,
+≈400 000× — came from a standalone probe with no recorded machine, no recorded run configuration and
+no uncertainty. **None of them came from the JMH harness, and none can be re-run from this
+repository.** They are kept because deleting a result is worse than labelling it, and because the
+*direction* of most of them is independently supported by a structural argument in the same document.
+They are not evidence of the same kind as a benchmark table, and no page in this wiki should quote
+one as if it were.
+
+That fixes the ordering. The measured record is [Benchmarking](Benchmarking) and
+[Project Status](Project-Status). The reasoning that rests on it is [Rationale](Rationale), where
+every claim is labelled by how it was established. These pages sit below both. Where a research
+document and a rationale page disagree, the rationale page wins: [Rationale: Instances and
+Chunks](Rationale-Instances-And-Chunks) discards the 19.8× figure from [Research: Instance
+Container](Research-Instance-Container) as non-reproducible, and it is right to.
+
+## The five documents
 
 | Document | Question | Verdict |
 | --- | --- | --- |
-| [Exception Hierarchy](Research-Exception-Hierarchy) | A dedicated checked/unchecked exception hierarchy for the Anvil package | Feasible, design ready, one open decision |
+| [Exception Hierarchy](Research-Exception-Hierarchy) | A dedicated checked/unchecked exception hierarchy for the Anvil package | Feasible, design ready, one open decision — and two of its premises about *this* repository are wrong |
 | [Instance Container](Research-Instance-Container) | A multithreaded, "1:1 compatible" `InstanceContainer` replacement | **Partial** — compiles and runs, but 1:1 compatibility is not reachable and the performance premise is wrong |
-| [Light Engine](Research-Light-Engine) | A faster, lower-memory light engine | **Feasible and measurably faster**, but worth nothing for pre-lit worlds |
+| [Light Engine](Research-Light-Engine) | A faster, lower-memory light engine | **Feasible**, and a prototype was faster in an unrepeated probe, but worth nothing for pre-lit worlds |
 | [Shared Instances and Batches](Research-Shared-Instances-And-Batches) | Shared instances and batch integration for `FalcoInstance` | **Split** — shared instances are walled off but the capability is cheaply rebuildable; the batch gap writes a field nothing can read |
+| [Instance Performance](Instance-Performance-Research) | Where a speed advantage for `falco-instance` could exist at all | **Hypothesis only.** Nothing in it is measured, and the module claims no speed advantage |
+
+**Provenance.** The first three were written on 2026-07-31 and entered the repository at
+[`fc0aef5`](https://github.com/OneLiteFeatherNET/Falco/commit/fc0aef5); *Shared Instances and
+Batches* the same day at
+[`eee1cf2`](https://github.com/OneLiteFeatherNET/Falco/commit/eee1cf2), with the section on how the
+batch gap was actually closed added at
+[`a83ed0b`](https://github.com/OneLiteFeatherNET/Falco/commit/a83ed0b). *Instance Performance* was
+carried out on 2026-08-01 against Falco `0.3.0`. All five were reviewed against the sources at
+`ca79507`; where a claim did not survive that review it is corrected and marked on the page itself,
+not here.
+
+**[Instance Performance](Instance-Performance-Research) is the odd one out** and is labelled as such
+on its own page. It is not a report of an investigation that concluded — it is a catalogue of places
+where a speed advantage *could* exist and of what would have to be built and measured before anyone
+could say. It contains no measurement, and the repository's position that `falco-instance` claims no
+speed gain is unchanged by it.
 
 ## The recurring lesson
 
@@ -25,8 +71,8 @@ sharply, and the difference was never obvious in advance:
   PaletteImpl` is a hard compiler error, and `Section` is a record holding that exact type.
 - **`InstanceContainer`**: possible but pointless in the intended form — the parallelism the request
   targeted lives somewhere else entirely.
-- **`Light`**: possible, and a prototype was 3.1×–5.8× faster with bit-identical output — but the
-  code path does not execute at all for the workload Falco actually has.
+- **`Light`**: possible, and a prototype measured 3.1×–5.8× faster with bit-identical output in an
+  unrepeated probe — but the code path does not execute at all for the workload Falco actually has.
 - **`SharedInstance` and the batches**: the shared-instance wall is real, yet the *capability* behind
   it is twenty lines of public API — while the batch gap everyone worried about writes a field that
   no code reachable from a foreign instance ever reads.
@@ -35,3 +81,9 @@ The pattern: *sealed-ness decides whether it is possible, and the profile decide
 worth it.* Both have to be checked before designing anything, and neither can be guessed. The fourth
 investigation adds a third question to ask first: *who reads the thing we are missing?* Twice now the
 answer was "nobody".
+
+There is a fourth lesson, and it is about these documents rather than about Minestom. An
+investigation that names its method survives being checked; one that does not is indistinguishable
+from an opinion a year later. Two premises in [Exception Hierarchy](Research-Exception-Hierarchy)
+turned out to describe a different codebase entirely, and they were found only because someone went
+back to the source. Anything written here should say what it read and when.
