@@ -24,6 +24,20 @@ for it hold. All references point at the sources of this repository and at Mines
 > [keep itself up to date](#letting-the-chunk-keep-its-own-light).
 > See [Limits](#limits) for what is still missing.
 
+## Contents
+
+- [When this is worth using](#when-this-is-worth-using)
+- [Design](#design)
+- [Where the resources are saved](#where-the-resources-are-saved)
+- [Correctness details worth knowing](#correctness-details-worth-knowing)
+- [Compared with the light engine Minestom ships with](#compared-with-the-light-engine-minestom-ships-with)
+  — the equivalence check first, then eight subsections
+- [Usage](#usage)
+- [Using it with a chunk loader or an instance](#using-it-with-a-chunk-loader-or-an-instance)
+- [Limits](#limits)
+- [Tests](#tests)
+- [References](#references)
+
 ## When this is worth using
 
 Honest answer first, because it decides whether the package is relevant at all:

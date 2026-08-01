@@ -18,6 +18,21 @@ not an API reference, which is what the Javadoc is for.
 > believable and what they do not license is in [Rationale: Measurement](Rationale-Measurement),
 > which also carries the one definition of what the `±` means.
 
+## Contents
+
+- [Status](#status)
+- [Usage](#usage)
+- [Architecture](#architecture)
+- [Comparison with the built-in AnvilLoader](#comparison-with-the-built-in-anvilloader)
+- [Which of those rows carry the argument](#which-of-those-rows-carry-the-argument)
+- [Performance and memory](#performance-and-memory) — the measured tables, then time, memory and
+  what is not faster
+- [What this loader does NOT do](#what-this-loader-does-not-do)
+- [Error handling and world consistency](#error-handling-and-world-consistency)
+- [Logging](#logging)
+- [Testing](#testing)
+- [References](#references)
+
 ## Status
 
 > **Experimental.** Every public type of `net.onelitefeather.falco.anvil` is annotated

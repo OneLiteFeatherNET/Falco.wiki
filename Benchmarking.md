@@ -17,6 +17,22 @@ for a summary.
 The full, unabridged tables behind every number here — including the ones that did not make the
 highlight reel — are in [Project Status](Project-Status) under *Measured*.
 
+## Contents
+
+- [What this suite measures, and what it cannot](#what-this-suite-measures-and-what-it-cannot)
+- [Headline results](#headline-results) — five `<details>` blocks; GitHub renders no anchor for a
+  `<summary>` line, so the tables inside them cannot be linked individually
+- [Threats to validity](#threats-to-validity)
+- [Running them](#running-them)
+- [Reproducing a published table](#reproducing-a-published-table)
+- [Not part of `build`](#not-part-of-build)
+- [Why no Minestom, and the benchmarks where the answer is
+  different](#why-no-minestom-and-the-benchmarks-where-the-answer-is-different)
+- [The benchmarks](#the-benchmarks)
+- [Benchmark hygiene](#benchmark-hygiene)
+- [Notes on the setup](#notes-on-the-setup)
+- [References](#references)
+
 ## What this suite measures, and what it cannot
 
 Three questions made this suite exist, and every benchmark in it answers one of them.

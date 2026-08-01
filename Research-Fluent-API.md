@@ -69,6 +69,17 @@ the surrounding identifier is the reliable part of the reference.
 > blocker in section 1.2(f), and the light scheduler's missing unload path (section 3.2.1) — both
 > re-verified against `4c86c96`.
 
+## Contents
+
+- [1. The current situation](#1-the-current-situation)
+- [2. Design principles](#2-design-principles)
+- [3. API sketch per module](#3-api-sketch-per-module)
+- [4. The connecting facade](#4-the-connecting-facade)
+- [5. Observer/hooks](#5-observerhooks)
+- [6. Open decisions](#6-open-decisions)
+- [7. The sketches against `falco-archunit`](#7-the-sketches-against-falco-archunit)
+- [8. Sources](#8-sources)
+
 ---
 
 ## 1. The current situation

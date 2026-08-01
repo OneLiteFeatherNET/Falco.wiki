@@ -1,16 +1,28 @@
+# Falco
+
 Welcome to the Falco wiki! Falco is a high-performance Anvil chunk loader and light engine for
 [Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that cleans up
 after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) covers what
 the project is and carries a four-step quick start; everything below is the long-form documentation
 that used to live in the repository as Markdown files.
 
-## Getting started
+## Using Falco
 
 - [Installation](Installation) — the modules, the BOM, snapshots, Maven, the rendered Javadoc, and
   building from source.
 - [Anvil Chunk Loader](Anvil-Chunk-Loader) — what the loader does, how to use it, and what it
   deliberately does not do.
 - [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
+
+The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage) and
+[Light Engine](Light-Engine#usage), both under *Usage*; which workloads run light computation at
+all, and which never reach the engine, is settled by the table under
+[*When this is worth using*](Light-Engine#when-this-is-worth-using); and the Minestom version behind
+the `<version>` placeholder in the README's quick start is recorded in
+[Project Status](Project-Status#environment) under *Environment*.
+
+## The measured record
+
 - [Benchmarking](Benchmarking) — what each published table does and does not establish, how to run
   the JMH suite, and how a third party can re-perform any of it.
 - [Project Status](Project-Status) — the state of the project: test counts, environment, decisions,
@@ -27,11 +39,19 @@ Why Falco is built the way it is, not just what it does. Written for someone dec
 trust the code, and for whoever re-opens one of these questions later:
 
 - [Rationale](Rationale) — overview and how to read the other five pages.
-- [Rationale: Chunk Loading](Rationale-Chunk-Loading)
-- [Rationale: Lighting](Rationale-Lighting)
-- [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks)
-- [Rationale: Concurrency](Rationale-Concurrency)
-- [Rationale: Measurement](Rationale-Measurement)
+- [Rationale: Chunk Loading](Rationale-Chunk-Loading) — why a second Anvil loader exists at all, why
+  a failed read throws instead of reporting the chunk as absent, and where the built-in loader
+  remains the better tool.
+- [Rationale: Lighting](Rationale-Lighting) — why `falco-light` exists given that Minestom computes
+  light and Starlight and Phosphor exist, and which of the usual arguments did not survive being
+  checked.
+- [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) — why `falco-instance` exists
+  although it claims no speed advantage, and the chunk leak that is the whole argument for it.
+- [Rationale: Concurrency](Rationale-Concurrency) — why the region files are guarded by a per-entry
+  seqlock and a hard refusal after `close()` rather than by the locks a reviewer would reach for
+  first.
+- [Rationale: Measurement](Rationale-Measurement) — why someone who did not run the benchmarks
+  should believe them, and which numbers are thin.
 
 ## Background: research
 
@@ -50,7 +70,7 @@ and the instance, kept because each answers a question that will be asked again:
   construction surface, what shape it would take, and the blocker that has to be cleared first.
   Describes no existing API: everything in it is a proposal.
 
-## Gradle build
+## Working on the build
 
 The rationale behind Falco's Gradle build setup — why things are structured the way they are, not
 just what the build files contain:
@@ -70,3 +90,13 @@ just what the build files contain:
   run them, see [Benchmarking](Benchmarking).
 - [Architecture Rules](Architecture-Rules) — what `falco-archunit` enforces, why the module sees only
   `main` sources, and which invariants it deliberately cannot check.
+
+The command lines themselves live elsewhere: [Installation](Installation#building-from-source) under
+*Building from source* carries the build invocation and the credentials it needs,
+[Project Status](Project-Status#working-on-this) under *Working on this* the everyday Gradle
+invocations including the benchmark jar, and
+[Testing and Javadoc](Testing-and-Javadoc#reproducing-a-test-run) under *Reproducing a test run*
+what `check` adds to `test` in each module.
+
+Everything above is the long-form documentation. The four-step quick start that precedes it is in
+the [repository README](https://github.com/OneLiteFeatherNET/Falco#quick-start).

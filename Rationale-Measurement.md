@@ -21,6 +21,22 @@ and a second run agrees, the absolute microseconds are not worth trusting anywhe
 loader table must never be quoted as factors at all and a third did not survive its repeat, and a
 reader who wants to check any of it can do so in about ten minutes per benchmark.
 
+## Contents
+
+- [What a JMH number here is](#what-a-jmh-number-here-is)
+- [Where the harness lives, and why it is not in the
+  library](#where-the-harness-lives-and-why-it-is-not-in-the-library)
+- [Three kinds of benchmark, and why they are not comparable with each
+  other](#three-kinds-of-benchmark-and-why-they-are-not-comparable-with-each-other)
+- [The parameters, and why these values](#the-parameters-and-why-these-values)
+- [What keeps a number honest](#what-keeps-a-number-honest)
+- [Where the harness still loses](#where-the-harness-still-loses)
+- [The limits, stated without softening](#the-limits-stated-without-softening) — one bolded lead-in
+  per limit
+- [Reproducing this](#reproducing-this)
+- [What this all adds up to](#what-this-all-adds-up-to)
+- [Sources](#sources)
+
 ## What a JMH number here is
 
 Every one of the sixteen benchmark classes carries `@BenchmarkMode(Mode.AverageTime)` and
@@ -593,8 +609,8 @@ count per row via `-t`, one fork, 3 warmup and 5 measurement iterations of 1 s p
 annotation — [Project Status](Project-Status) records 2 s for this table and no `-r` override is
 recorded, so the iteration time of the published run is unrecorded — JMH 1.37, one 16-core machine
 recorded as not idle, no `results.json` committed, µs/op. One fork: the `±` covers variance between
-iterations of one JVM, not between JVM launches — see [What the `±` is](#what-the--is). This table
-is reproduced from
+iterations of one JVM, not between JVM launches — see
+[What the `±` is](#the-interval-after-a-number). This table is reproduced from
 [Project Status](Project-Status#the-region-file-against-the-one-minestom-ships-with), which owns it;
 any correction is made there first.</sub>
 
@@ -824,7 +840,7 @@ of these is hard. None has been done.
 1. **JMH `Result#getScoreError` and `AbstractStatistics#getMeanErrorAt`**, OpenJDK JMH. The reported
    `±` is `statistics.getMeanErrorAt(0.999)`, computed as
    `t(1 − (1 − confidence)/2, n − 1) × s / √n` over the measurement iterations. This is the
-   definition the section [What the `±` is](#what-the--is) states.
+   definition the section [What the `±` is](#the-interval-after-a-number) states.
    <https://github.com/openjdk/jmh/blob/master/jmh-core/src/main/java/org/openjdk/jmh/results/Result.java>
 2. **jmh-gradle-plugin**, Cédric Champeau. Gradle plugin giving JMH benchmarks their own `src/jmh`
    source set and a `jmhJar` task producing "a self-contained benchmark jar containing the JMH
