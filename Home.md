@@ -1,4 +1,41 @@
-Welcome to the Falco wiki!
+Welcome to the Falco wiki! Falco is a high-performance Anvil chunk loader and light engine for
+[Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that cleans up
+after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) covers what
+the project is and how to add it to a build; everything below is the long-form documentation that
+used to live in the repository as Markdown files.
+
+## Getting started
+
+- [Anvil Chunk Loader](Anvil-Chunk-Loader) — what the loader does, how to use it, and what it
+  deliberately does not do.
+- [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
+- [Benchmarking](Benchmarking) — headline results, how to run the JMH suite, and what each benchmark
+  measures.
+- [Project Status](Project-Status) — the state of the project: test counts, environment, decisions,
+  the full measured numbers, defects found and fixed, and what is still open.
+
+## Background: rationale
+
+Why Falco is built the way it is, not just what it does. Written for someone deciding whether to
+trust the code, and for whoever re-opens one of these questions later:
+
+- [Rationale](Rationale) — overview and how to read the other five pages.
+- [Rationale: Chunk Loading](Rationale-Chunk-Loading)
+- [Rationale: Lighting](Rationale-Lighting)
+- [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks)
+- [Rationale: Concurrency](Rationale-Concurrency)
+- [Rationale: Measurement](Rationale-Measurement)
+
+## Background: research
+
+Findings from the multi-agent investigations run while building the experimental Anvil chunk loader
+and the instance, kept because each answers a question that will be asked again:
+
+- [Research](Research) — overview and the recurring lesson across all four investigations.
+- [Research: Exception Hierarchy](Research-Exception-Hierarchy)
+- [Research: Instance Container](Research-Instance-Container)
+- [Research: Light Engine](Research-Light-Engine)
+- [Research: Shared Instances and Batches](Research-Shared-Instances-And-Batches)
 
 ## Gradle build
 
@@ -16,4 +53,5 @@ just what the build files contain:
 - [Testing and Javadoc](Testing-and-Javadoc) — the `-Werror` doclint policy and the test heap size
   needed for the chunk loader tests.
 - [Benchmarks and Demo](Benchmarks-and-Demo) — what `falco-benchmarks` and `falco-demo` are for, and
-  why neither is ever published.
+  why neither is ever published from a build perspective. For what the benchmarks measure and how to
+  run them, see [Benchmarking](Benchmarking).
