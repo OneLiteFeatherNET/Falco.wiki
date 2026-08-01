@@ -1,11 +1,13 @@
 Welcome to the Falco wiki! Falco is a high-performance Anvil chunk loader and light engine for
 [Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that cleans up
 after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) covers what
-the project is and how to add it to a build; everything below is the long-form documentation that
-used to live in the repository as Markdown files.
+the project is and carries a four-step quick start; everything below is the long-form documentation
+that used to live in the repository as Markdown files.
 
 ## Getting started
 
+- [Installation](Installation) — the modules, the BOM, snapshots, Maven, the rendered Javadoc, and
+  building from source.
 - [Anvil Chunk Loader](Anvil-Chunk-Loader) — what the loader does, how to use it, and what it
   deliberately does not do.
 - [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
