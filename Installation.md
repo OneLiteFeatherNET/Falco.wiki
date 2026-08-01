@@ -14,6 +14,11 @@ authentication. Nothing here needs credentials — only building Falco itself do
 Each carries its own version, and the modules are independent — take one without the other if that
 is all you need.
 
+> **The version numbers on this page are maintained by hand.** Renovate keeps the snippets in the
+> [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) on the current release, and
+> it cannot reach a wiki. If the two disagree, the README is right — or check
+> [Releases](https://github.com/OneLiteFeatherNET/Falco/releases).
+
 ```kotlin
 repositories {
     mavenCentral()
@@ -106,15 +111,19 @@ has a page to read in the browser:
 
 | Module | Rendered Javadoc |
 | --- | --- |
-| `falco-anvil` | [`falco-anvil` 0.3.0](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-anvil/0.3.0) |
-| `falco-light` | [`falco-light` 0.3.0](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-light/0.3.0) |
-| `falco-instance` | [`falco-instance` 0.3.0](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-instance/0.3.0) |
+| `falco-anvil` | [`falco-anvil`, latest release](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-anvil/latest) |
+| `falco-light` | [`falco-light`, latest release](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-light/latest) |
+| `falco-instance` | [`falco-instance`, latest release](https://repo.onelitefeather.dev/javadoc/releases/net/onelitefeather/falco-instance/latest) |
 
 The address is built the same way for every module and every version:
 
 ```
 https://repo.onelitefeather.dev/javadoc/<releases|snapshots>/net/onelitefeather/<module>/<version>
 ```
+
+`latest` follows the newest version on that endpoint, which is why the table uses it rather than
+pinning a version that would go stale here on the next release. A version that was never published
+to an endpoint answers 404 rather than showing something older.
 
 The same pages also travel with the artefacts, as the `-javadoc.jar` every published module carries
 next to its main jar — the copy an IDE fetches through *Download Sources and Documentation* and
