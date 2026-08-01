@@ -36,6 +36,9 @@ and the instance, kept because each answers a question that will be asked again:
 - [Research: Instance Container](Research-Instance-Container)
 - [Research: Light Engine](Research-Light-Engine)
 - [Research: Shared Instances and Batches](Research-Shared-Instances-And-Batches)
+- [Instance Performance Research](Instance-Performance-Research) — where a speed advantage for
+  `falco-instance` could plausibly exist, what stands in the way, and what would have to be measured
+  first.
 
 ## Gradle build
 
