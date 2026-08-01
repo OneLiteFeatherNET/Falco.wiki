@@ -46,6 +46,9 @@ and the instance, kept because each answers a question that will be asked again:
 - [Instance Performance Research](Instance-Performance-Research) — where a speed advantage for
   `falco-instance` could plausibly exist, what stands in the way, and what would have to be measured
   first.
+- [Research: Fluent API](Research-Fluent-API) — whether the three modules should get a fluent
+  construction surface, what shape it would take, and the blocker that has to be cleared first.
+  Describes no existing API: everything in it is a proposal.
 
 ## Gradle build
 
