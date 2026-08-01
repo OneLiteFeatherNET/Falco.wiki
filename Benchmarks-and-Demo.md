@@ -23,6 +23,10 @@ no task exclusion, no `enabled = false`, nothing to keep in sync. Both modules s
 The same holds for what they pull in: the JMH Gradle plugin, `jmh-core`, the SLF4J binding and
 Minestom-at-runtime all live in these two modules and in no published one.
 
+A third module is unpublished for the same reason and is not covered by this page: `falco-archunit`
+holds the architecture rules over the other modules and has no `main` sources at all. See
+[Architecture Rules](Architecture-Rules).
+
 ## `falco-benchmarks`
 
 The module exists because a benchmark that spans both libraries has nowhere else to live.

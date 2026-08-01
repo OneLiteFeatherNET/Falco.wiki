@@ -22,7 +22,14 @@ they cover are in [Project Status](Project-Status).
 | `falco-anvil`, `falco-light`, `falco-instance` | `jacocoTestReport`, as a finalizer of `test` |
 | `falco-demo` | `jacocoTestReport`, and `javadoc` — wired in explicitly, see below |
 | `falco-benchmarks` | `compileJmhJava` — the benchmarks are compiled, never executed (see [Benchmarks and Demo](Benchmarks-and-Demo)) |
+| `falco-archunit` | `jacocoTestReport`, over a module whose only source set is `test` (see [Architecture Rules](Architecture-Rules)) |
 | `falco-bom` | nothing; a `java-platform` project has no test task |
+
+`falco-archunit` is where `check` earns the most per second it costs. Its 39 tests import the
+compiled classes of the other modules and assert properties of them, so they take no server, no
+region file and no measurable time, and they catch a class of mistake the other modules structurally
+cannot — a `public` method carrying a package-private type compiles and passes every test that lives
+in the same package.
 
 The run is reproducible in the sense that matters for a build: the JDK is not whichever one launched
 Gradle. The root build pins a Java 25 toolchain and `options.release = 25` (see [Build
@@ -80,6 +87,7 @@ runs enforces nothing. Whether an ordinary `./gradlew build` reaches it differs 
 | `falco-anvil`, `falco-light`, `falco-instance` | yes | `withJavadocJar()` wires `javadoc` into `assemble` (see [Publishing](Publishing)) |
 | `falco-demo` | yes | `check` depends on `javadoc`, wired explicitly in its own build file |
 | `falco-benchmarks` | **no** | neither mechanism applies; only `compileJmhJava` is added to `check` |
+| `falco-archunit` | n/a | a `Javadoc` task exists but has no `main` sources to document |
 | `falco-bom` | n/a | no Java plugin, so no `Javadoc` task exists |
 
 `falco-demo` is never published, so it has no `withJavadocJar()`, and left alone the "Javadoc on

@@ -124,11 +124,12 @@ a republication of the BOM without a single commit in this repository.
 | Tests | JUnit 6.1.0, Cyano `0.6.2` (`MicrotusExtension`) for anything needing a server | **no** — both `withoutVersion()`, resolved through `mycelium-bom` `1.7.2` |
 | Benchmarks | JMH 1.37 via `me.champeau.jmh` 0.7.3, in the separate `falco-benchmarks` module | yes, both |
 | `fastutil` | `8.5.18` | yes |
-| Build | Gradle 9.6.1, six modules on one shared version | yes |
+| Architecture | ArchUnit 1.4.2, in the separate `falco-archunit` module | yes |
+| Build | Gradle 9.6.1, seven modules on one shared version | yes |
 
-The six modules are `falco-anvil`, `falco-light`, `falco-instance`, `falco-benchmarks`, `falco-demo`
-and `falco-bom`; the first three are published, `falco-bom` publishes only their constraints, and the
-other two are not published at all.
+The seven modules are `falco-anvil`, `falco-light`, `falco-instance`, `falco-benchmarks`,
+`falco-demo`, `falco-archunit` and `falco-bom`; the first three are published, `falco-bom` publishes
+only their constraints, and the other three are not published at all.
 
 **The Minestom version is the one that would invalidate a comparison silently.** Every head-to-head
 table under [Measured](#measured) measures the Minestom of the day the run happened, and that version
@@ -1751,7 +1752,7 @@ Sources for the claims on this page, all readable without running anything.
   annotation is what the class declares and the override is what the run used.
 - Build and dependency wiring —
   [`settings.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/settings.gradle.kts)
-  for the version catalog and the six modules,
+  for the version catalog and the seven modules,
   [`falco-benchmarks/build.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/build.gradle.kts)
   for the JMH configuration, `check` depending on `compileJmhJava` and nothing depending on `jmh`.
 - Byte identity between the two light engines —

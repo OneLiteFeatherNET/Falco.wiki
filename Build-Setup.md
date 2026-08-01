@@ -11,7 +11,7 @@ Everything below is checkable in four files:
 [`build.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/build.gradle.kts),
 [`settings.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/settings.gradle.kts),
 [`gradle.properties`](https://github.com/OneLiteFeatherNET/Falco/blob/main/gradle.properties) and
-the six module scripts. Gradle itself is pinned by the wrapper at `9.6.1`, in
+the seven module scripts. Gradle itself is pinned by the wrapper at `9.6.1`, in
 [`gradle/wrapper/gradle-wrapper.properties`](https://github.com/OneLiteFeatherNET/Falco/blob/main/gradle/wrapper/gradle-wrapper.properties),
 so `./gradlew` is the only supported way to run any of it.
 
@@ -32,16 +32,24 @@ artefact next to the real ones, which nobody wants to consume.
 | `falco-bom` | yes | `java-platform`, `maven-publish` — both from the root |
 | `falco-benchmarks` | no | `java-library`, `jacoco` from the root; `me.champeau.jmh` from its own script |
 | `falco-demo` | no | `java-library`, `jacoco` from the root |
+| `falco-archunit` | no | `java-library`, `jacoco` from the root |
 
 `falco-anvil`, `falco-light` and `falco-instance` are the three library modules the project actually
 ships. `falco-bom` is a Maven BOM pinning those three to one version (see
 [Publishing](Publishing)). `falco-benchmarks` and `falco-demo` are tooling modules that are never
-published — see [Benchmarks and Demo](Benchmarks-and-Demo).
+published — see [Benchmarks and Demo](Benchmarks-and-Demo). `falco-archunit` is never published
+either and is the odd one out: it has no `main` source set at all, only tests, and it exists to hold
+the architecture rules over the other modules — see [Architecture Rules](Architecture-Rules).
 
 `falco-benchmarks/build.gradle.kts` holds the only `plugins { }` block in the repository, a single
 `alias(libs.plugins.jmh)`. Every other plugin in the table is applied imperatively from the root, so
-the six module scripts contain dependencies, a `description`, and — in `falco-benchmarks` and
+the seven module scripts contain dependencies, a `description`, and — in `falco-benchmarks` and
 `falco-demo` — task wiring, and nothing else.
+
+`falco-archunit` gets `java-library` and `jacoco` from the root like every non-BOM module, and both
+are largely inert there: with no `main` sources the `javadoc` and `jar` tasks have nothing to do, and
+the JaCoCo report covers a source set that does not exist. That is wiring the module inherits rather
+than wiring it needs, and it costs nothing to leave in place.
 
 ## One toolchain, one release target
 
@@ -120,7 +128,7 @@ This assignment sits outside the `java-library` configuration block precisely so
 
 ## No repositories are declared per-project
 
-None of the six module build files declares a `repositories { }` block. Repositories come
+None of the seven module build files declares a `repositories { }` block. Repositories come
 exclusively from `dependencyResolutionManagement` in `settings.gradle.kts`, and that file does not
 set `repositoriesMode`, so Gradle's default `RepositoriesMode.PREFER_PROJECT` applies: the moment a
 module declared its own block, that block would win and the settings-level declaration would be

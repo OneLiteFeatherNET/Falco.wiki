@@ -155,8 +155,9 @@ The custom manager covers the install snippets in the README:
 
 It exists so a released version number in a copy-paste snippet cannot fall behind the release it
 claims to be. The module name is captured rather than templated, so a module is covered the moment a
-snippet mentions it; `falco-benchmarks` and `falco-demo` are deliberately absent because they are
-never published (see [Benchmarks and Demo](Benchmarks-and-Demo)). Both call forms are matched because
+snippet mentions it; `falco-benchmarks`, `falco-demo` and `falco-archunit` are deliberately absent
+because they are never published (see [Benchmarks and Demo](Benchmarks-and-Demo) and [Architecture
+Rules](Architecture-Rules)). Both call forms are matched because
 a consumer declares the BOM inside `platform("…")` and a library inside `implementation("…")`.
 
 The rule's own `description` in `renovate.json` records the two traps it was written around, and is

@@ -65,3 +65,5 @@ just what the build files contain:
 - [Benchmarks and Demo](Benchmarks-and-Demo) — what `falco-benchmarks` and `falco-demo` are for, and
   why neither is ever published from a build perspective. For what the benchmarks measure and how to
   run them, see [Benchmarking](Benchmarking).
+- [Architecture Rules](Architecture-Rules) — what `falco-archunit` enforces, why the module sees only
+  `main` sources, and which invariants it deliberately cannot check.

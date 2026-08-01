@@ -19,9 +19,10 @@ val publishedModules = listOf(project(":falco-anvil"), project(":falco-light"),
     project(":falco-instance"), project(":falco-bom"))
 ```
 
-`falco-benchmarks` and `falco-demo` deliberately never apply `maven-publish`, so a `./gradlew publish`
-at the root passes over them without needing an explicit task exclusion — they are simply absent from
-this list. See [Benchmarks and Demo](Benchmarks-and-Demo) for what those two modules are for instead.
+`falco-benchmarks`, `falco-demo` and `falco-archunit` deliberately never apply `maven-publish`, so a
+`./gradlew publish` at the root passes over them without needing an explicit task exclusion — they
+are simply absent from this list. See [Benchmarks and Demo](Benchmarks-and-Demo) for what the first
+two are for, and [Architecture Rules](Architecture-Rules) for the third.
 
 ## One shared repository configuration
 
