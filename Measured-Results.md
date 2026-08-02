@@ -718,6 +718,15 @@ for any cell**, so no significance rule can be applied to a single row; what car
 internal control described below. One fork on both sides — see
 [Rationale: Measurement](Rationale-Measurement).</sub>
 
+**Every figure in this table belongs to `69381af` and its predecessor, not to the current tree.**
+The `propagate` column is the one that has moved since: #28 resolves the opposite of each face once
+at class load rather than once per neighbour, and a later run of `falcoPropagate` under the same
+parameters — `lightSources = 1`, `occlusionPercent = 0` — gave 31.10 and 31.57 µs before that commit
+against 27.25 and 27.39 µs after, two independent three-fork runs per side, **−12.8 %**. Those runs
+also serve as the error bars this table never had: the pre-#28 pair straddles the 31.41 above and so
+reproduces it from a different machine state, which is the strongest thing said for that cell.
+The same change applied to `ChunkLightPropagator` is proposed in #32.
+
 **This table validates itself, which is why the absent error bars matter less here than elsewhere.**
 Two of the five rows are stages the commit did not touch, and they are the noise floor of this pair of
 runs: `readStates` moves by 6 % (7.70 → 7.23) and `collect` by 4 % (0.24 → 0.23). Against a run-to-run

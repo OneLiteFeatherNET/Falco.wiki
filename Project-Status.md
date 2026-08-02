@@ -741,10 +741,27 @@ column moved by up to 25 % between the two runs — 22 296 µs against 28 011 µ
 also where the interval is widest. The trend was an artefact of one fork, and the number worth
 quoting is the range, not the slope.</sub>
 
+<sub>**Repeated on 2026-08-02** under the same configuration — three forks, same iteration counts,
+same machine — giving 5219.1 ± 223.2 / 1137.2 ± 103.6 µs (**21.8 %**), 9790.1 ± 220.2 /
+1981.3 ± 62.9 µs (**20.2 %**) and 27008.1 ± 3519.7 / 4585.9 ± 159.5 µs (**17.0 %**). The headline
+range is unchanged, and the repeat confirms the caveat above rather than the table: area 16 moved
+again in the whole-pass column, and it is again the row with the widest interval. Neither run was
+taken on an idle machine — the repeat carried a load average between 4 and 6 on 16 hardware
+threads. What two independent
+three-fork runs establish here is the *range*, a sixth to a fifth; no single cell of either run is
+worth quoting on its own.</sub>
+
 This entry used to say the tables were "the largest remaining cost block by a wide margin". That was
 written before `69381af`, which took the per-section table from 31.33 µs to 8.07 µs and left
 `propagate` as the dominant stage at 31.41 µs — a change item 3 of this list records while this entry
 was not pulled along with it. The mechanism proposed below is sound; the ranking was not.
+
+`propagate` has since moved again, downwards: #28 resolves the opposite face once at class load
+instead of once per neighbour, which took the same stage under the same parameters from
+31.10 / 31.57 µs to 27.25 / 27.39 µs across two independent three-fork runs per side — **−12.8 %**.
+That narrows the gap this paragraph is about, from 3.9× the per-section table to 3.4×, without
+changing the ranking it corrects: `propagate` is still the larger of the two, and the tables are
+still not "the largest remaining cost block by a wide margin".
 
 Keeping the tables has the shape the kept light already has — a bound, a least-recently-used eviction,
 and an invalidation driven by the same reported positions — so the mechanism exists and would be

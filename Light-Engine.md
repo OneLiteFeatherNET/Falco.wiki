@@ -358,6 +358,11 @@ error bars were kept for any cell**, so no rule about interval overlap can be ap
 and no ratio drawn from it is defensible to more than one significant figure. The last column is
 arithmetic on the four preceding ones, not a measurement.</sub>
 
+<sub>**Both rows describe `69381af`, not the current tree.** `propagate` has moved since: #28 took
+it from 31.10 / 31.57 µs to 27.25 / 27.39 µs under these parameters, across two independent
+three-fork runs per side. See
+[Rationale: Lighting](Rationale-Lighting#where-the-time-actually-went-and-why-that-surprised-us).</sub>
+
 **The table validates itself, which is why the two extra columns are worth having.** `falcoFull` is
 measured separately rather than summed, so the residual against the stage sum — `+3.98` before,
 `−0.64` after — is what the method exists to expose, and it stays under 6 % on both rows. More

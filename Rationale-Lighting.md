@@ -242,6 +242,22 @@ offered and believed for a measurement that had an allocation as its cause, and 
 the path into stages distinguished the two. Nothing about the search was changed in `69381af`, and
 the search times before and after — 33.85 and 31.41 — say so.
 
+**The search was not the problem, which is not the same as the search being tight.** #28 changed it
+afterwards, and the change is as small as they come: `BlockFace#opposite()` is a switch over the
+enum, and the inner loop called it once per face per queued position — six times for every block the
+light reaches. Resolving all six once at class load turns that into an array read, and took the same
+stage under the same parameters from 31.10 / 31.57 µs to 27.25 / 27.39 µs across two independent
+three-fork runs per side, **−12.8 %**. This does not revise anything above: the stage that carried
+the deficit was `opacity`, and it still is. It qualifies the reading. A stage can be the wrong place
+to look for a *bottleneck* and still be the right place to spend twenty lines, and the pair of
+numbers that settled that question was only available because the path had already been split into
+stages for a different reason.
+
+The same change on `ChunkLightPropagator`, which walks a whole chunk rather than one section, is
+proposed in #32. Its measurement is the more instructive of the two: the saving is a function of
+light-source density rather than chunk size, and at eight sources per section it is not measurable
+at all.
+
 ## The measured comparison, including where the lead shrinks
 
 `LightEngineComparisonBenchmark` runs both engines over the same section, from a block palette to a
