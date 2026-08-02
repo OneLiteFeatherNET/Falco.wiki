@@ -515,6 +515,36 @@ for. Budget well over an hour and do not touch the machine while it runs. The co
 `ScalingBenchmark`, whose fifteen section counts and five distinct-state counts share one state class
 and therefore form a full cross product of 300 configurations on their own.
 
+### Or from CI, when the run record matters more than the machine
+
+The **Benchmark** workflow
+([`.github/workflows/benchmark.yml`](https://github.com/OneLiteFeatherNET/Falco/blob/main/.github/workflows/benchmark.yml))
+runs the same jar on demand and uploads four things: `results.json`, the readable output, **the exact
+command line as executed**, and a filled-in provenance line. Two profiles:
+
+| | What it does |
+| --- | --- |
+| `custom` | one JMH filter in one job — for re-running a single table |
+| `full` | the whole suite across sixteen shards, about half an hour where a sequential run is five |
+
+**Its purpose is provenance, not precision.** Many of the gaps listed on this page are of the form
+*no run record was kept* rather than *the number is wrong*, and those close with a run that documents
+itself even from a machine that measures worse. Leave `forks` empty to keep each class annotation,
+which is what re-running a published table needs.
+
+**What its numbers may not be used for.** A shared runner is not the machine the published tables
+came from, and the difference is not only in absolute terms: the same light comparison measures 1.35×
+there against 1.13× here. A ratio is no more portable than an absolute figure, only more stable when
+the hardware is fixed — see
+[Rationale: Measurement](Rationale-Measurement#the-limits-stated-without-softening). CI figures
+therefore belong in their own table with their own provenance line, never merged into one measured
+elsewhere.
+
+One thing the workflow enforces rather than advises: **a shard is a whole class.** Shards run on
+separate runners, so splitting a comparison class would put `falcoRead` and `minestomRead` on
+different CPUs and the resulting ratio would measure the hardware. That happened once, at 2.13×
+against the 1.13× one machine gives.
+
 The full run is not what you want during development. Restrict it to what you are working on:
 
 ```bash

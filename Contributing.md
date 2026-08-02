@@ -74,6 +74,13 @@ java -jar falco-benchmarks/build/libs/falco-benchmarks-*-jmh.jar ScalingBenchmar
 ./gradlew :falco-demo:runMinestomLoader -Pthreads=4 -Pchunks=256
 ```
 
+A benchmark can also be run from Actions rather than locally — the **Benchmark** workflow, profile
+`custom` for one filter or `full` for the whole suite. It uploads `results.json`, the command line as
+executed and a filled-in provenance line, which is what makes a run quotable later; a local run
+records none of that unless you write it down yourself. What it cannot do is stand in for the machine
+behind the published tables, and
+[Benchmarking](Benchmarking#or-from-ci-when-the-run-record-matters-more-than-the-machine) says why.
+
 Two things that will otherwise cost an hour:
 
 - **Do not run two Gradle builds in the same checkout at once.** They corrupt `build/test-results`
