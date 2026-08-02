@@ -383,9 +383,31 @@ recorded for these two figures. The shape matches
 configuration. Treat both as orders of magnitude taken while designing the code, not as results of a
 run that can be re-performed.</sub>
 
-<!-- TODO(maintainer): re-run PaletteDataBenchmark.encode -p distinctStates=1,200 and
-     SectionOpacityBenchmark.of -p distinctStates=1,200 -p resolveCost=<the value used>, publish
-     both with their ±, and replace this block. Numbers left unchanged until then. -->
+**Both methods have since been run with provenance, and the figures above do not survive intact.**
+A full-suite run at the class annotations on 2026-08-02 measures, for 200 distinct states against 1:
+
+| | 200 states | 1 state | | Bounds |
+| --- | ---: | ---: | ---: | :---: |
+| `PaletteDataBenchmark.encode` | 33.685 ± 0.792 | 0.384 ± 0.004 | **87.7×** | 84.8×–90.7× |
+| `SectionOpacityBenchmark.of`, `resolveCost = 0` | 11.617 ± 0.422 | 0.734 ± 0.003 | **15.8×** | 15.2×–16.5× |
+| `SectionOpacityBenchmark.of`, `resolveCost = 50` | 135.928 ± 0.753 | 1.360 ± 0.003 | **99.9×** | 99.2×–100.7× |
+
+<sub>Full-suite run of 2026-08-02, forks and iterations per the class annotations, JMH 1.37, one
+4-core `ubuntu-latest` runner, `results.json` attached to the workflow run. **A shared runner, so
+these absolute microseconds belong to no table above** — what carries is each row's own ratio, both
+sides of which were measured in one process. Every wider relative half-width is under 4 %.</sub>
+
+**The 51× and 76× above are not reproduced, and the opacity figure could not have been.** The design
+-time table names no `resolveCost`, and that parameter decides an order of magnitude: the same
+comparison is 15.8× at `resolveCost = 0` and 99.9× at 50. Its published 40.8 µs for 200 states falls
+between the two measured values and matches neither. The palette figure is a factor of 51× against a
+measured 87.7×.
+
+What holds is the shape the block was written to establish, and it holds more strongly than the
+numbers claimed: detecting a uniform section up front is cheaper than walking 4 096 blocks by between
+one and two orders of magnitude, depending on what a state lookup costs. The two figures above stay
+where they are, still marked as design-time measurements without provenance, because replacing them
+with numbers from a different machine would be the substitution this wiki refuses elsewhere.
 
 </details>
 
