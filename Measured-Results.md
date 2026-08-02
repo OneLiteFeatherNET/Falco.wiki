@@ -178,11 +178,19 @@ Read the four read rows against their intervals rather than against their means:
   nor as a tie. **This is the row where Falco looks worse, and it gets the same treatment as the rows
   where it looks better.** What the row does support is that no advantage is visible without
   contention, which is exactly what the design predicts: the claim was always about lock granularity,
-  and with one thread there is no lock to contend for. <!-- TODO(maintainer): an earlier version of
-  this bullet also stated "20 % at 8", i.e. the same comparison at `distinctStates = 8`. The
-  benchmark declares that parameter level, but no table for it is published anywhere and no run
-  record exists, so the figure was not reproducible from this page. Publish the eight-state rows or
-  drop the claim. -->
+  and with one thread there is no lock to contend for.
+  **The eight-state level has since been measured, and there the difference does resolve.** A
+  full-suite run of 2026-08-02 puts Falco at 566.87 ± 12.61 against Minestom 538.70 ± 4.51 at
+  `distinctStates = 8` on one thread — disjoint intervals, so **Falco is 5.2 % slower** there, with
+  conservative bounds of 2.0 % to 8.5 %. The "20 % at 8" this bullet once carried falls well outside
+  that range and stays withdrawn. The 200-state row of the same run overlaps, as the published row
+  above does, so what fewer distinct states change is that the single-thread disadvantage becomes
+  resolvable — not that it grows.
+  <sub>Full-suite run of 2026-08-02, `RegionFileComparisonBenchmark.falcoRead` / `.minestomRead`,
+  forks and iterations per the class annotation, JMH 1.37, one 4-core `ubuntu-latest` runner,
+  `results.json` attached to the workflow run. **A shared runner, so these are not the microseconds
+  of the table above** — both sides of the ratio came from one process, which is what makes the
+  5.2 % quotable and the absolute figures not.</sub>
 - **Two threads: Falco is faster in this run, and this row does not reproduce.** `[1 150, 1 212]`
   against `[1 755, 2 645]` are disjoint, so the difference holds at this precision. Conservative
   bounds on the ratio are 1.45× to 2.30×; the wider of the two relative half-widths is 20 %, which
