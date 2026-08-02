@@ -186,7 +186,10 @@ wrong conclusion, so the distinction is drawn here before anything else.
 
 ### The library benchmarks: Minestom removed on purpose
 
-Ten of the sixteen classes are library benchmarks, and eleven of the sixteen run in a bare JVM fork
+<!-- TODO(maintainer): ten and eleven were counted before #26 added AreaPassStageBenchmark, and
+     neither "library benchmark" nor "runs in a bare JVM fork" can be counted by grep. Re-derive both
+     against the sources and name the commit, or drop the two numbers. -->
+Ten of the classes are library benchmarks, and eleven run in a bare JVM fork
 with no server at all. Both libraries were designed so that this is possible: the Anvil codec reaches
 the registry only through `PaletteEntryResolver`, and the light engine only through
 `BlockLightSource`. The benchmarks plug `FakePaletteEntryResolver` and `FakeBlockLightSource` into
@@ -436,7 +439,8 @@ written out on all sixteen, rather than inherited from JMH's defaults, so a read
 evidence a number rests on without consulting the JMH manual. The values are **not** uniform and must
 be copied from the class being documented rather than generalised: warmup is three or five
 iterations, measurement is three or five, and iteration time is one second everywhere except
-`ChunkSaveComparisonBenchmark`, which uses two. Fourteen of the sixteen classes also pin their heap
+`ChunkSaveComparisonBenchmark`, which uses two. Fifteen of the seventeen classes at `a09c71f` pin
+their heap
 with `jvmArgsAppend = {"-Xms…", "-Xmx…"}`, which removes heap sizing and the resulting GC behaviour
 as a free variable between runs; `AreaVsPerChunkBenchmark` and `IncrementalVsFullBenchmark` are the
 two that do not.
@@ -528,7 +532,8 @@ in [Contributing](Contributing#environment) is what that BOM resolved to on the 
 this repository fixes. A BOM republication changes the Minestom side of every comparison without a
 single commit in Falco. JMH `1.37`, the plugin `0.7.3` and Adventure `5.1.1` are pinned explicitly.
 
-**One fork on every benchmark that produces a headline number.** Seven of the sixteen classes run at
+**One fork on every benchmark that produces a headline number.** Seven of the seventeen classes at
+`a09c71f` run at
 `@Fork(2)`: `BitPackerBenchmark`, `PaletteDataBenchmark`, `ChunkCompressionBenchmark`,
 `LightNibblesBenchmark`, `SectionOpacityBenchmark`, `LightPropagatorBenchmark` and
 `ChunkLightPropagatorBenchmark`. The other nine run at `@Fork(1)` — and they include every comparison
