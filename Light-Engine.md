@@ -255,11 +255,16 @@ exists. The two genuine cross-run repeats that touch the light engine are the ni
 `AreaVsPerChunkBenchmark` re-run and the earlier `IncrementalVsFullBenchmark` run, both cited at
 their own tables in [Measured Results](Measured-Results#measured); neither of them is this benchmark.
 They are two of the five the project has; two of the others are repeats of the loader table, and all
-four are registered under
+five are registered under
 [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
-<!-- TODO(maintainer): if a shorter confirmation run of LightEngineComparisonBenchmark was in fact
-     performed, publish its figures; until then no repeat of this table may be claimed. -->
+**One cell of this table has since been repeated.** A two-fork re-run of the 64 sources / 0 % solid
+row on 2026-08-02 puts Falco at 109.88 ± 1.47 against the 109.2 ± 1.6 published here — intervals that
+overlap, so the row reproduces. It is the fifth of the project's cross-run repeats and is set out
+under
+[With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness). **The rest of
+the table has still not been repeated**, and the shorter confirmation run this page once implied was
+never recorded anywhere.
 
 ### A section without solid blocks: the narrow half of the result
 

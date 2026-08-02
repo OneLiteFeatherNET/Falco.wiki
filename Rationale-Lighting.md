@@ -546,7 +546,7 @@ Four limits, so that the trade is visible:
   repeated-run checks this project has, and one of the two of them that reproduce a ratio rather than
   an asymmetry — and it passes. The full table is in
   [Measured Results](Measured-Results) under *Lighting an area against one neighbourhood per
-  chunk*, and all four repeats are counted on that page under
+  chunk*, and all five repeats are counted on that page under
   [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
   Two calls with different trade-offs, not an old one and its replacement.
 - **Sky light does not scale linearly.** Cost per section rises from 84 µs to 104 µs past roughly 64
