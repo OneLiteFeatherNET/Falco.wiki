@@ -290,7 +290,12 @@ either page, so the 33 % currently rests on a number a reader cannot look up.
 
 <!-- TODO(maintainer): the 112.7 µs anchor and the "about a third" derived from it have no published
      source table. Publish the UNIFORM re-run at -wi 3 -i 5, or drop the derived percentage. Do not
-     re-derive it against 109.2: that is a different run configuration. -->
+     re-derive it against 109.2: that is a different run configuration.
+     UPDATE 2026-08-02: a control run at commit ed83cad, published in Measured Results under With
+     sources of mixed brightness, measures the pair at 107.59 ± 1.61 and 142.84 ± 5.44 — a rise of
+     32.8 % on disjoint intervals, which supports "about a third" as a statement about Falco's own
+     cost. It does not recover 112.7, and it contradicts the accompanying claim that the lead falls
+     from 1.30× to 1.06×: the lead measures 1.16× and 1.15×. -->
 
 </details>
 
@@ -389,9 +394,10 @@ run that can be re-performed.</sub>
 
 </details>
 
-Where an idea did **not** pay off, that is written down too — see the rejected optimisations in
-[Project Status](Project-Status), including the bucket queue that loses 5–7 % at equal source
-brightness.
+Where an idea did **not** pay off, that is written down too. The rejected optimisations are on
+[Project Status](Project-Status) under
+[Investigated and deliberately not built](Project-Status#investigated-and-deliberately-not-built),
+among them the bucket queue that loses 5–7 % at equal source brightness.
 
 The charts are generated from the tables in [Measured Results](Measured-Results#measured) by
 `docs/charts/generate.mjs`, which lives in the main repository next to the SVGs themselves.
@@ -416,9 +422,9 @@ read comparison at two forks and ten iterations (above), the second single-fork 
 loader table published in [Anvil Chunk Loader](Anvil-Chunk-Loader), `IncrementalVsFullBenchmark`,
 where an independent earlier run gave 1.96× / 6.40× / 3.95× against the published
 2.07× / 5.60× / ≈ 3.7×, and the `AreaVsPerChunkBenchmark` nine-chunk row, re-run at 5.37× against
-5.47× with overlapping ratio bounds. Three of the four teach the same lesson and it is the honest
-summary of this whole page: **ratios reproduce, third digits do not.** The fourth teaches a sharper
-one. On the loader table all four of Falco's intervals overlap between the two runs, while
+5.47× with overlapping ratio bounds. Those two teach the same lesson and it is the honest
+summary of this whole page: **ratios reproduce, third digits do not.** The other two, both on the
+loader table, teach a sharper one. On the loader table all four of Falco's intervals overlap between the two runs, while
 Minestom's means move by up to 47× and its intervals widen until they constrain nothing — a finding
 about reproducibility rather than about speed, and one the project did not set out to make.
 
@@ -667,9 +673,9 @@ fact.
 - **Absolute microseconds are not expected to agree at all.** Do not report a mismatch in them as a
   failure to reproduce; report the ratio.
 
-Ratios reproduce, third digits do not. Three of the four repeats this project has run behaved that
-way; on the fourth, the loader table, Falco's numbers reproduced and Minestom's did not. A fifth
-that behaves differently from any of them is worth hearing about.
+Ratios reproduce, third digits do not. Two of the four repeats this project has run behaved that
+way; on the other two, both on the loader table, Falco's numbers reproduced and Minestom's did not.
+A fifth that behaves differently from any of them is worth hearing about.
 
 ## Not part of `build`
 
@@ -746,7 +752,7 @@ calibrated, which is why `resolveCost` appears in the threats above.
 | [`PaletteDataBenchmark`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/src/jmh/java/net/onelitefeather/falco/benchmark/anvil/PaletteDataBenchmark.java) `.encode` `.unpack` `.roundTrip` | library | `distinctStates` 1, 8, 64, 200 | What collecting a palette costs as the section gets busier. `1` is a section of pure air or pure stone — the majority of every world — and is answered without packing anything. `200` already needs eight bits per entry. |
 | [`ChunkCompressionBenchmark`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/src/jmh/java/net/onelitefeather/falco/benchmark/anvil/ChunkCompressionBenchmark.java) `.compress` `.decompress` | library | `compression` ZLIB, GZIP, NONE × `distinctStates` 8, 200 | The most expensive single stage of a chunk transfer, and the one the loader deliberately performs outside every lock. The payload is real serialised chunk NBT built through the same codec the save path uses, not random bytes — random bytes do not compress and would make zlib look far worse than it is. |
 | [`RegionFileBenchmark`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/src/jmh/java/net/onelitefeather/falco/benchmark/anvil/RegionFileBenchmark.java) `.writeRaw` `.readRaw` `.roundTrip` | library | – | The byte transfer alone, on an already compressed payload. `readRaw` uses positional channel reads and takes no lock; `writeRaw` takes the region lock for the sector allocation and the header update. Not a statement about a disk: the page cache is warm throughout. |
-| [`ChunkSaveStageBenchmark`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/src/jmh/java/net/onelitefeather/falco/benchmark/anvil/ChunkSaveStageBenchmark.java) `.snapshot` `.codec` `.codecWithoutCompression` `.transfer` `.full` | library | `distinctStates` 8, 200 | **The interesting one.** See below. |
+| [`ChunkSaveStageBenchmark`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-benchmarks/src/jmh/java/net/onelitefeather/falco/benchmark/anvil/ChunkSaveStageBenchmark.java) `.snapshot` `.codec` `.codecWithoutCompression` `.transfer` `.full` | library | `distinctStates` 8, 200 | **The interesting one.** It splits a whole chunk save into its stages and records which of them holds a lock, which is what turns the loader's structural claim into a number. The split is set out directly under this table. |
 
 `ChunkSaveStageBenchmark` splits a whole chunk save into the three stages it consists of, because
 the central claim of the loader is structural and this is what turns it into a number:
@@ -885,7 +891,10 @@ named here rather than left for a reader to find.
 - **Sweeps, not single accesses.** `LightNibblesBenchmark` walks all 4096 blocks per invocation
   instead of reading one nibble. A single nibble read is a handful of instructions, which is below
   what a harness can separate from its own overhead. There is no `@OperationsPerInvocation` anywhere,
-  so divide by 4096 yourself for the per-access cost — but see the caveat below.
+  so divide by 4096 yourself for the per-access cost. The caveat on that division is
+  [The one place a sweep is still eliminated](#the-one-place-a-sweep-is-still-eliminated): two of
+  that class's methods report lower bounds rather than per-access costs, because the JIT removes the
+  loop entirely.
 - **Deterministic inputs, from two seeds.** The library benchmarks seed from
   `BenchmarkConstants.SEED`; the comparison and decision classes use their own `SEED = 20260731`.
   Inputs are byte-identical between two runs of the same benchmark, which is what makes a difference

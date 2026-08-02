@@ -563,8 +563,8 @@ times over five irrelevant parameter levels, with independent warmups each time.
 them is a direct empirical estimate of exactly the run-to-run variability at issue, and it costs one
 benchmark run and no code change to recover.
 
-Three of the four collected repeats teach the honest one-line summary of this entire evidence base:
-**ratios reproduce, third digits do not.** The loader repeat teaches something sharper, which the
+Two of the four collected repeats teach the honest one-line summary of this entire evidence base:
+**ratios reproduce, third digits do not.** The two loader repeats teach something sharper, which the
 project did not set out to establish and which is stronger than any factor it withdrew: **Falco's
 read time is reproducible across JVM launches and Minestom's is not.**
 
@@ -674,7 +674,13 @@ that run is not recorded anywhere, and the derived percentage inherits its statu
 
 <!-- TODO(maintainer): 112.7 µs has no source table. Confirm the run it came from, publish it, or
      drop the sentence and the "about 33 %" that depends on it. Do not substitute 109.2 — that would
-     be inventing a measurement. -->
+     be inventing a measurement.
+     UPDATE 2026-08-02: a control run at commit ed83cad, published in Measured Results under With
+     sources of mixed brightness, measures 107.59 ± 1.61 and 142.84 ± 5.44 — 32.8 % apart on
+     disjoint intervals. That is the "about 33 %" reproduced, in a run that can be looked up. The
+     origin of 112.7 remains unknown; the accompanying "1.30× to 1.06×" is contradicted, the same
+     run measuring the lead at 1.16× and 1.15×. This control run is itself single-fork on a machine
+     recorded as not idle, so it settles the direction and not the third digit. -->
 
 **Several published figures carry no uncertainty at all, and no rule above can be applied to them.**
 The four save-stage rows, the five rows of the light stage table, the two fast-path rows, the

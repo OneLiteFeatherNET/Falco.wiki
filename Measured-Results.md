@@ -70,11 +70,15 @@ cannot be re-run from this repository.
 
 **What follows from the empty rows.** Absolute microseconds below are a property of that unrecorded
 machine and nothing else. Ratios between two methods measured in the same run are the durable part,
-which is why the tables are read as ratios and why the two repeated runs — the nine-chunk re-run
-under [Lighting an area against one neighbourhood per chunk](#lighting-an-area-against-one-neighbourhood-per-chunk)
+which is why the tables are read as ratios and why the two cross-run repeats that reproduce a ratio —
+the nine-chunk re-run under
+[Lighting an area against one neighbourhood per chunk](#lighting-an-area-against-one-neighbourhood-per-chunk)
 and the earlier run under
 [A replayed block change against lighting the chunks again](#a-replayed-block-change-against-lighting-the-chunks-again)
-— are the most useful evidence on this page: **ratios reproduce, third digits do not.** Background
+— are the most useful evidence on this page for reading the tables that way: **ratios reproduce,
+third digits do not.** Those are two of the four cross-run repeats this project has; the other two
+are on the loader table and establish an asymmetry rather than a ratio, and all four are counted under
+[Against the engine Minestom ships with](#against-the-engine-minestom-ships-with). Background
 load on a machine that was not idle is also a live candidate explanation for the widest error bars
 here, which are all in
 [the loader contention table](#the-region-file-against-the-one-minestom-ships-with).
@@ -422,6 +426,37 @@ javadoc recommends running `MIXED` with `-p lightSources=8,64`, which is what th
 One fork: the ± covers variance between iterations of one JVM, not between JVM launches — see
 [Rationale: Measurement](Rationale-Measurement).</sub>
 
+**A second run of the 64 / 0 % row, in both emission modes.** Re-run on 2026-08-02, the same
+configuration puts Falco at **142.84 ± 5.44** against Minestom **164.84 ± 12.46** µs/op under
+`MIXED`, and at **107.59 ± 1.61** against **124.51 ± 5.88** under `UNIFORM`. Both pairs are disjoint,
+at **1.15× faster** and **1.16× faster**, the wider relative half-width being 7.6 % and 4.7 %; the
+conservative bounds are 1.03×–1.29× and 1.09×–1.23×. This replaces nothing and no digit above has
+changed: it is a different run on a different day and at different iteration settings, and the two
+agree — 142.84 lies well inside the published 150.42 ± 32.73.
+
+<sub>`LightEngineComparisonBenchmark.falco` / `.minestom`, one section, `emissionMix = MIXED` and
+`UNIFORM`, `lightSources = 64`, `occlusionPercent = 0`, one thread, one fork, `-Xms512m -Xmx512m`,
+3 warmup and 5 measurement iterations of 1 s, run as
+`-p emissionMix=UNIFORM,MIXED -p lightSources=64 -p occlusionPercent=0 -f 1 -wi 3 -i 5`, JMH 1.37,
+JVM 25.0.3+9-LTS, one 16-core machine at a load average of 1.66 and therefore **not idle**, commit
+`ed83cad`, `results.json` produced but not committed. One fork: the ± covers variance between
+iterations of one JVM, not between JVM launches — see
+[Rationale: Measurement](Rationale-Measurement).</sub>
+
+What this settles, and what it does not. Falco's own cost rises **32.8 %** from `UNIFORM` to `MIXED`
+on disjoint intervals, which is what the sentence withdrawn below claimed as "about a third" — that
+half reproduces, on an interval narrower than the published `MIXED` row carries, though not narrower
+than the published `UNIFORM` one and not measured at the same iteration settings as either. The
+lead, however, does not fall: 1.16× against 1.15×, where the withdrawn sentence had it falling from
+1.30× to 1.06×. **Neither of those two factors is supported by this run**, and the 1.06× could not
+have been restored in any case, having been drawn from overlapping intervals.
+
+Where the published `MIXED` row could not order the two at all, this one can — but it is a single
+run at one fork on a machine recorded as not idle, so it settles the direction and not the third
+digit, and its lower bound of 1.03× is close enough to parity to say so. What remains unresolved is
+where 112.7 came from: this run measures the `UNIFORM` cell at 107.59, the published table at 109.2,
+and neither is 112.7.
+
 **The two open-sky rows resolve no difference.** At 8 sources, `[110.1, 127.9]` against
 `[117.0, 136.1]` overlap; at 64 sources, `[117.7, 183.2]` against `[159.1, 165.3]` overlap, and
 Falco's own half-width there is 22 % of its mean, the widest in either light table. Neither row is
@@ -447,7 +482,14 @@ was waiting for.
      not been changed to 109.2, because that would be inventing a measurement. Confirm the run it
      came from and restore the sentence, or drop it. The dependent "about 33 %" and the "1.30× to
      1.06×" pair inherit the same status, and 1.06× is in any case a factor drawn from two
-     overlapping intervals and must not be restored as one. -->
+     overlapping intervals and must not be restored as one.
+     UPDATE 2026-08-02: a control run at commit ed83cad, published above this comment, settles two
+     of the three questions. The "about 33 %" reproduces: 107.59 ± 1.61 to 142.84 ± 5.44 is 32.8 %
+     on disjoint intervals. The "1.30× to 1.06×" does not: the same run puts the lead at 1.16× and
+     1.15×, so it does not fall at all. The origin of 112.7 is still unknown — the control run
+     measures that cell at 107.59 and the published table at 109.2. The sentence should therefore be
+     restored without the 1.30×/1.06× clause, or left withdrawn; it must not be restored as it
+     stood. -->
 
 **The cross-table comparison that used to stand here has been withdrawn** because one of its two
 operands cannot be traced to a published table. What can be said from the tables as they stand: at
@@ -559,13 +601,15 @@ worth keeping precisely because it shows the difference is the repeated reading 
 `calculateWithNeighbours` stopped darkening its ring. That removes eight `toSections` conversions and
 eight guarded writes per call, so the comparison had to be re-run rather than assumed to carry.
 
-**That re-run is one of only two genuinely independent repeats in this whole document, and it
+**That re-run is one of only four genuinely independent repeats in this whole document, and it
 passes.** At nine chunks it gives `area` 6 456.7 ± 842.4 against `perChunk` 35 342.0 ± 4 934.9 —
 disjoint intervals, ratio 5.47× with conservative bounds 4.17×–7.17×, against the 5.37× and
 4.75×–6.08× of the row above. The two ratio intervals overlap, so the second run reproduces the
 first. **This is the evidence that answers "one fork proves nothing" directly**: a second JVM launch,
 after a code change on one side, landed on the same ratio interval. The third digit moved and the
-ratio did not — which is what **two** of the four repeats show, this one and the earlier
+ratio did not — which is what **two** of the four repeats
+[counted under *Against the engine Minestom ships with*](#against-the-engine-minestom-ships-with)
+show, this one and the earlier
 `IncrementalVsFullBenchmark` run. The other two are both on the loader table, and neither reproduces
 a ratio at all: Falco's side repeats on every row of both, and Minestom's does not repeat above one
 thread in either, so what those two establish is an asymmetry rather than a factor. Both are set out
@@ -616,11 +660,16 @@ absolute half-widths, propagated conservatively, which is why the ratio is given
 range rather than as the 3.75× the two sums divide to.
 
 **An independent earlier run gave 1.96× / 6.40× / 3.95×.** Direction and order of magnitude
-reproduce; the third digit does not. This is the second of the two genuine cross-run repeats in this
-document — a different JVM launch, on the same machine, landing on the same three ratios to their
-first two digits. Together with the nine-chunk re-run above it is the whole of the project's direct
-answer to the single-fork objection, and the lesson both teach is the same: **ratios reproduce, third
-digits do not.**
+reproduce; the third digit does not. This is the second of the two cross-run repeats that reproduce a
+ratio — two of the four this document sets out, all of them counted under
+[Against the engine Minestom ships with](#against-the-engine-minestom-ships-with) — a different JVM
+launch, on the same machine, landing on the same three ratios to their first two digits. Together
+with the nine-chunk re-run above it is the whole of the project's answer to the single-fork objection
+*in the form of a reproduced ratio*; the objection is answered in one other form as well, by the
+two-fork four-thread control under
+[The region file against the one Minestom ships with](#the-region-file-against-the-one-minestom-ships-with),
+which is the only published run whose `±` covers more than one JVM launch. The lesson both re-runs
+teach is the same: **ratios reproduce, third digits do not.**
 
 **Sky light gains far more than block light, and that is the shape the design predicts.** A full sky
 propagation seeds every open cell of a column, which is what makes it the expensive half and what

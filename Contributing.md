@@ -96,7 +96,10 @@ Match these; the build enforces some of them.
   a test was written before the code.
 - Tests are package-private, named `test<What><Expectation>`, use plain JUnit assertions, and avoid
   `@Nested`. Anything needing a server uses `@ExtendWith(MicrotusExtension.class)`.
-- Commits follow conventional commits, scoped `(anvil)`, `(light)`, `(map)`.
+- Commits follow conventional commits, scoped `(anvil)`, `(light)`, `(instance)`, `(map)` — the four
+  named by
+  [`.github/pull_request_template.md`](https://github.com/OneLiteFeatherNET/Falco/blob/main/.github/pull_request_template.md),
+  which is where that list is maintained.
 
 ## Releasing and snapshots
 

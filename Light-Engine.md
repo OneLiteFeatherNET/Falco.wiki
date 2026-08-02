@@ -251,9 +251,12 @@ gap on the three 30 % rows is not.
 These numbers replace an earlier set in which Falco lost four of the six scenarios. What changed is
 not the algorithm but the table it works from: building `SectionOpacity` allocated a throwaway lambda
 per block, which is [broken down below](#where-the-gain-came-from). No repeat run of this table
-exists. The two genuine cross-run repeats this project has are the nine-chunk `AreaVsPerChunkBenchmark`
-re-run and the earlier `IncrementalVsFullBenchmark` run, both cited at their own tables in
-[Measured Results](Measured-Results#measured); neither of them is this benchmark.
+exists. The two genuine cross-run repeats that touch the light engine are the nine-chunk
+`AreaVsPerChunkBenchmark` re-run and the earlier `IncrementalVsFullBenchmark` run, both cited at
+their own tables in [Measured Results](Measured-Results#measured); neither of them is this benchmark.
+They are two of the four the project has; the other two are repeats of the loader table, and all
+four are registered under
+[Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
 <!-- TODO(maintainer): if a shorter confirmation run of LightEngineComparisonBenchmark was in fact
      performed, publish its figures; until then no repeat of this table may be claimed. -->
@@ -422,8 +425,9 @@ shows — 1.73× and 1.69× here against 1.71× and 1.68× there. These are not 
 `UNIFORM` and `MIXED` are two different inputs, measured at different iteration counts, so what the
 closeness shows is a fact about the mechanism rather than about run-to-run stability. Where solid
 blocks are present the cheap opacity answers dominate what the search spends, so the source mixture
-barely touches the result. The project's two genuine cross-run repeats are elsewhere — see
-[Measured Results](Measured-Results#measured).
+barely touches the result. The light engine's two genuine cross-run repeats are elsewhere, and are
+two of the four the project has; all four are registered under
+[Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
 **Mixed levels cost Falco more than they cost Minestom**, and the mechanism is in the search: it
 assumes the queued positions are ordered by level, which is true only while every source starts at

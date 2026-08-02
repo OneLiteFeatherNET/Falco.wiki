@@ -328,7 +328,12 @@ appears in no published table — the UNIFORM 64 / 0 % row above is 109.2 ± 1.6
 and the percentage derived from it are untraceable and are repeated here only so nobody re-derives
 them by accident.
 <!-- TODO(maintainer): 112.7 µs has no source table; confirm the run it came from or drop the
-     sentence. The dependent "about 33 %" inherits the same status. Do not substitute 109.2. -->
+     sentence. The dependent "about 33 %" inherits the same status. Do not substitute 109.2.
+     UPDATE 2026-08-02: a control run at commit ed83cad, published in Measured Results under With
+     sources of mixed brightness, puts the pair at 107.59 ± 1.61 and 142.84 ± 5.44, a rise of 32.8 %
+     on disjoint intervals. The "about 33 %" therefore reproduces; 112.7 itself still does not
+     appear in any table, and the claim that the lead falls from 1.30× to 1.06× is contradicted by
+     the same run, which measures 1.16× and 1.15×. -->
 
 The cause is a property of the search that the uniform benchmark could not see. A plain FIFO queue
 delivers positions in level order only while every source starts at the same level. With mixed
@@ -522,10 +527,13 @@ Four limits, so that the trade is visible:
   calls: at one chunk the two are level, which is the *predicted* control result and the reason the
   control is in the benchmark at all, and from four chunks on the intervals are disjoint at
   3.81×–4.06× (4 chunks), 4.75×–6.08× (9) and 5.52×–6.76× (16) in the area's favour. A second,
-  independent run at nine chunks gave 4.17×–7.17×, which overlaps the first — one of only two
-  repeated-run checks this project has, and it passes. The full table is in
+  independent run at nine chunks gave 4.17×–7.17×, which overlaps the first — one of only four
+  repeated-run checks this project has, and one of the two of them that reproduce a ratio rather than
+  an asymmetry — and it passes. The full table is in
   [Measured Results](Measured-Results) under *Lighting an area against one neighbourhood per
-  chunk*. Two calls with different trade-offs, not an old one and its replacement.
+  chunk*, and all four repeats are counted on that page under
+  [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
+  Two calls with different trade-offs, not an old one and its replacement.
 - **Sky light does not scale linearly.** Cost per section rises from 84 µs to 104 µs past roughly 64
   sections in `ScalingBenchmark`, and a least-squares fit over the vanilla range understates the cost
   at 256 sections by 19.5 %, where the same method lands within 1.8 % for block light [11]. Read the
