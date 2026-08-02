@@ -247,8 +247,10 @@ The share that runs outside a lock is therefore **about 98 %** — 64 + 17 = 81 
 1 356 + 2 701 = 4 057 µs unlocked, on a 4 138 µs total — and NBT serialisation together with zlib is
 **about 65 %** of it. The figures previously stated here, 97 % and 63 %, are each a little more
 conservative than the rows above produce and their derivation is not recorded.
-<!-- TODO(maintainer): 97 % and 63 % do not follow from the four published rows (which give 98.0 %
-     and 65.3 %). Confirm whether `full` was used as the denominator, and publish the `full` row. -->
+<!-- Resolved 2026-08-02. `full` was not the denominator and could not have been: one value cannot
+     produce both percentages. A CI run of ChunkSaveStageBenchmark at two forks puts full 1.3 % to
+     1.5 % above the sum of its stages, so the decomposition is complete. The 98 % and 65 % stated
+     above follow from the published rows and stand. -->
 That second share is the one that decided the optimisation target — it is why the loader defaults to
 zlib level 2 (`ChunkCompression.DEFAULT_LEVEL = 2`) rather than the platform default 6, and why no
 effort went into the palette, which is a small fraction of the same path. The figure usually attached

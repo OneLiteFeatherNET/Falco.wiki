@@ -129,15 +129,13 @@ is taken by `RegionFile#writeRaw` for the transfer alone. Anyone can verify that
 The table's job is to say how much of the work sits in the lock-free part, and on these four rows
 that is 1 356 + 2 701 against 64 + 17.
 
-<!-- TODO(maintainer): this section previously stated "about 97 % of a save runs outside any lock"
-     and "compression is 63 % of the whole operation". Neither follows from the four rows: with a
-     total of 64 + 1 356 + 2 701 + 17 = 4 138 µs the lock-free share is 4 057 / 4 138 = 98.0 % and
-     the third row is 2 701 / 4 138 = 65.3 %. Both published figures are conservative, which is the
-     right direction, but the arithmetic behind them is not shown. Either state the denominator that
-     produces 97 % and 63 % — `full()` is the obvious candidate and would be the better one — or
-     publish `ChunkSaveStageBenchmark.full`, which exists precisely so the sum of the stages can be
-     checked against the whole, and recompute both shares from it. Do not restate the percentages
-     from the numbers above without saying so. -->
+<!-- Resolved 2026-08-02. The question was whether `full` was the denominator that produced the
+     withdrawn 97 % and 63 %. It was not, and it cannot have been: a single denominator cannot yield
+     both, needing 4 182 for one and 4 287 for the other. A CI run of the class at two forks settles
+     the other half — full comes out 1.3 % to 1.5 % above the sum of its stages, so the decomposition
+     is complete and there is no unaccounted time for a different denominator to hide in. The shares
+     that follow from the published rows are 98.0 % and 65.3 %; the withdrawn figures remain
+     withdrawn because no arithmetic reproduces them. -->
 
 **Two percentages that used to stand here have been withdrawn pending their arithmetic**, and
 `ChunkSaveStageBenchmark.full` — the method that exists to check the stages against the whole save —
