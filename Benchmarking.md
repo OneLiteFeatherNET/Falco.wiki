@@ -413,8 +413,8 @@ The list below is what a reviewer would raise, answered in the order the objecti
 Each says what the threat is and whether the harness does anything about it. Where the answer is
 "nothing", that is written as "nothing".
 
-**One fork, on every table above. Not mitigated.** Seven of the sixteen benchmark classes run at
-`@Fork(2)`, and none of those seven produced a published number. All four comparison classes and both
+**One fork, on every table above. Not mitigated.** The classes that run at `@Fork(2)` — seven of them
+at `a09c71f` — produced no published number between them. All four comparison classes and both
 decision classes are `@Fork(1)`, so every table on this page describes dispersion inside one JVM
 process. A different JIT compilation plan, a different GC ergonomic decision, a different code layout
 between launches — none of that is sampled even once, and no `±` on this page covers it. This is the
@@ -884,7 +884,7 @@ named here rather than left for a reader to find.
   from the class you are documenting. Several published tables were additionally produced with
   command-line overrides, which is why each provenance line above states the settings of the run
   rather than of the annotation.
-- **`@BenchmarkMode` and `@OutputTimeUnit` are set per class.** All sixteen classes are `AverageTime`
+- **`@BenchmarkMode` and `@OutputTimeUnit` are set per class.** Every class is `AverageTime`
   in microseconds, because every operation is a whole-section or whole-chunk unit of work and
   throughput would be the less natural framing. Nothing here reports a percentile.
 - **`@State(Scope.Thread)`, except where a thread count is the parameter.**

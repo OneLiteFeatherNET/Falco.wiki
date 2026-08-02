@@ -39,7 +39,7 @@ reader who wants to check any of it can do so in about ten minutes per benchmark
 
 ## What a JMH number here is
 
-Every one of the sixteen benchmark classes carries `@BenchmarkMode(Mode.AverageTime)` and
+Every benchmark class carries `@BenchmarkMode(Mode.AverageTime)` and
 `@OutputTimeUnit(TimeUnit.MICROSECONDS)`. There is no exception and no class inherits a default. A
 published figure is therefore **the arithmetic mean time of one invocation of one measured method, in
 microseconds**, and nothing else.
