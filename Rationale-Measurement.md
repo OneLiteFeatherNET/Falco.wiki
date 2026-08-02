@@ -181,19 +181,22 @@ disagree, which is a different property and is covered below.
 ## Three kinds of benchmark, and why they are not comparable with each other
 
 The most consequential decision in this suite is that **most of the benchmarks do not start a
-Minestom server, and five must.** Reading a number without knowing which kind it came from produces a
+Minestom server, and six must.** Reading a number without knowing which kind it came from produces a
 wrong conclusion, so the distinction is drawn here before anything else.
 
 ### The library benchmarks: Minestom removed on purpose
 
-<!-- TODO(maintainer): ten and eleven were counted before #26 added AreaPassStageBenchmark, and
-     neither "library benchmark" nor "runs in a bare JVM fork" can be counted by grep. Re-derive both
-     against the sources and name the commit, or drop the two numbers. -->
-Ten of the classes are library benchmarks, and eleven run in a bare JVM fork
-with no server at all. Both libraries were designed so that this is possible: the Anvil codec reaches
-the registry only through `PaletteEntryResolver`, and the light engine only through
+Ten of the seventeen classes are library benchmarks, and eleven run in a bare JVM fork with no server
+at all, both counted at `a09c71f`. Both libraries were designed so that this is possible: the Anvil
+codec reaches the registry only through `PaletteEntryResolver`, and the light engine only through
 `BlockLightSource`. The benchmarks plug `FakePaletteEntryResolver` and `FakeBlockLightSource` into
-those two seams.
+those two seams, and neither fake touches Minestom at all.
+
+**That design holds at the section level and not above it.** `ChunkLightArea#compute` takes an
+`Instance`, so there is no seam to substitute: every benchmark of the instance-level area pass starts
+a server, and three of the six server-starting classes are now Falco-against-Falco light benchmarks
+rather than comparisons against Minestom. The claim is therefore about the codec and the propagator,
+which is where it was made, and not about everything built on them since.
 
 This is a trade, not a free win. A registry lookup is expensive enough to dominate every one of these
 measurements, and a benchmark whose result is 90 % Minestom says nothing about the code in this
@@ -258,21 +261,29 @@ comparison that runs in a bare fork.
 
 ### The decision benchmarks: Falco against Falco
 
-Two classes compare two Falco paths against each other and exist to kill a design if the number does
-not hold: `AreaVsPerChunkBenchmark` weighs one area pass over *n* chunks against *n*
-`calculateWithNeighbours` calls, and `IncrementalVsFullBenchmark` weighs replaying one changed block
-against relighting the 3×3 from block states. No foreign implementation is involved, but what they
-measure is defined over chunks of a real instance and there is no fake to put in its place, so both
-call `MinecraftServer.init()` as well. Both sides of each pay the same registry, so the comparison is
+Three classes measure Falco against Falco and exist to kill a design if the number does not hold. Two
+of them weigh one path against an alternative: `AreaVsPerChunkBenchmark` weighs one area pass over
+*n* chunks against *n* `calculateWithNeighbours` calls, and `IncrementalVsFullBenchmark` weighs
+replaying one changed block against relighting the 3×3 from block states. The third,
+`AreaPassStageBenchmark`, is shaped differently and is worth naming as such: its second method is a
+*step inside* the first rather than an alternative to it, and the ratio between them bounds what a
+perfectly effective opacity-table cache could remove. It sits in this family because nothing foreign
+is involved, not because it fits the shape.
+
+No foreign implementation is involved in any of the three, but what they measure is defined over
+chunks of a real instance and there is no fake to put in its place, so all three call
+`MinecraftServer.init()`. Both sides of each pay the same registry, so the comparisons are
 unaffected; their absolute microseconds belong to a third family and are comparable with neither of
 the other two. (`net/onelitefeather/falco/benchmark/light/package-info.java` still says that no class
-in that package starts a server. That is stale in the source; these two do.)
+in that package starts a server. That is stale in the source; these three do.)
 
-These two are also the only classes in the suite with **no heap flags at all** — `@Fork(1)` with no
-`jvmArgsAppend`, where every other class pins `-Xms` equal to `-Xmx`. They are simultaneously the two
-that build a 5×5 or 4×4 world of real Minestom chunks, so they have the largest live set and the most
-GC sensitivity in the harness. Their numbers rest on a default, unrecorded heap configuration. This is
-a real gap and it is cheap to close.
+Two of them — `AreaVsPerChunkBenchmark` and `IncrementalVsFullBenchmark` — are also the only classes
+in the suite with **no heap flags at all**, `@Fork(1)` with no `jvmArgsAppend`, where every other
+class pins `-Xms` equal to `-Xmx`. They build a 5×5 or 4×4 world of real Minestom chunks, and that
+was once the largest live set in the harness. It is not any more: `AreaPassStageBenchmark` loads a
+4×4 field *plus its ring*, so 36 real chunks, and it pins `-Xms2g -Xmx2g`. Their numbers still rest
+on a default, unrecorded heap configuration, and the precedent for closing that gap now sits in the
+same package.
 
 ## The parameters, and why these values
 
