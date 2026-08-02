@@ -872,11 +872,31 @@ and a fully mixed one holds 8 KB, so the figure is a property of the world rathe
   becomes unnecessary, at the price of changing the API of `SectionOpacity` and both propagators.
   Both figures are from the rebuild and neither carries an interval. Left open on purpose for that
   reason.
-- Column opacity is a `List.get(y >> 4)` plus a virtual call rather than one flat `byte[]`, and the
-  search neither skips the direction an entry arrived from nor tests the level before the opacity.
-  All three figures come from the standalone rebuild and are directions rather than factors: −26 %
-  on the time to search a whole column, −7 to −16 % on the same baseline, and −6 %. None was
-  measured by this suite and none carries an interval.
+- ~~Column opacity is a `List.get(y >> 4)` plus a virtual call rather than one flat `byte[]`, and
+  the search neither skips the direction an entry arrived from nor tests the level before the
+  opacity.~~ **Done in [#36](https://github.com/OneLiteFeatherNET/Falco/pull/36)**, and these are
+  the first of the rebuild figures to be measured by this suite. The rebuild predicted −26 % on
+  searching a whole column, −7 to −16 %, and −6 %, none of them with an interval. The three together
+  measure **−27.3 % to −39.7 %** on `ChunkLightPropagatorBenchmark.propagate` and **−7.3 % to
+  −22.0 %** on `LightEngineStageBenchmark.falcoPropagate` — every configuration of both faster,
+  every interval disjoint. The direction the rebuild gave was right and its magnitude was, if
+  anything, understated.
+
+  <sub>Two `custom` runs of the `Benchmark` workflow, three forks, `2375f68a` against `237d60a`,
+  both on a 4-core `ubuntu-latest` EPYC 9V74. What makes a shared runner readable here is that the
+  same jar and the same job measure stages neither commit touches: `falcoReadStates` moved by
+  −0.2 % to +1.7 %, with error bars of a hundredth of a microsecond on ten, and `minestomFull` by
+  −0.9 % to +7.6 %. Absolute microseconds from these runs belong in no published table; the
+  direction and the margin over the control do. Runs 30758921758 and 30758926454.</sub>
+
+  Two things this does **not** settle. Which of the two commits earned how much is open: the run
+  meant to separate them lost its footing partway through, and its own untouched control is what
+  caught it — `minestomFull` read +64.8 % on a class neither commit touches. And `propagateSky` at
+  four sections is the one place with no clear win, measuring +5.2 % and −3.7 % on two
+  configurations that disagree in direction, with branch-side errors twenty to a hundred times the
+  baseline's. Four sections is where the flat column should be weakest — the fill is a fixed cost
+  per section and the shortest sky pass has the least searching to amortise it — so if there is a
+  losing case, that is where it lives.
 
 ---
 
