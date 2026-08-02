@@ -691,74 +691,70 @@ which makes the server regenerate the chunk and overwrite the real data on the n
 
 Ordered by consequence, not by effort.
 
-The exception hierarchy left this list in
-[#21](https://github.com/OneLiteFeatherNET/Falco/pull/21). It stood at the top of it, waiting on a
-single decision rather than on work: whether the checked root extends `IOException`. It does not —
-an `IOException` root would have kept every existing `catch (IOException)` catching the new types,
-including the block in `saveChunk` that swallows a failure and leaves the chunk unwritten. Twelve of
-the fourteen bare throws now carry a type and a reason;
-[Research: Exception Hierarchy](Research-Exception-Hierarchy) records where the implementation
-departed from the design.
+**Three entries left this list on 2026-08-02**, and what they have in common is worth more than the
+individual results: none of them was closed by building what the entry proposed.
 
-### 1. `calculateWithNeighbours` can commit a stale read of its neighbours
+- *Exception hierarchy* ([#21](https://github.com/OneLiteFeatherNET/Falco/pull/21)) stood at the top
+  waiting on a decision rather than on work — whether the checked root extends `IOException`. It does
+  not: that would have kept every existing `catch (IOException)` catching the new types, including the
+  block in `saveChunk` that swallows a failure and leaves the chunk unwritten.
+  [Research: Exception Hierarchy](Research-Exception-Hierarchy) records where the implementation
+  departed from the design, including a package the language does not allow.
+- *`calculateWithNeighbours` can commit a stale read*
+  ([#23](https://github.com/OneLiteFeatherNET/Falco/pull/23)) ended on "nothing in the API says so
+  yet", and that was the whole of the open part. The behaviour is unchanged and deliberately so; the
+  class and the method now state the condition and name `ChunkLightScheduler` as the way out, and the
+  promise that the scheduler keeps neighbourhoods disjoint finally has a test.
+- *The ring does not reach the diagonals*
+  ([#24](https://github.com/OneLiteFeatherNET/Falco/pull/24)) was the one real defect of the three: a
+  source in a chunk touching the area at a corner arrived as 0, not merely dimmer. The cost of fixing
+  it turned out to be bounded in a way the entry did not suggest — the ring grows by the corners of
+  its bounding box, so a 4×4 area reads 36 chunks instead of 32.
 
-One service may now serve any number of threads, which is what the light fix established. What it
-does **not** establish is two threads lighting *overlapping neighbourhoods*: each reads the block
-states of all nine chunks separately, and a chunk one thread reads as a neighbour is a chunk the
-other may be writing. Neither corrupts memory — every write holds the chunk's write lock — but a
-result can be committed from a read that was already stale, which shows up as a seam rather than as
-an error. Whether that happens is up to the caller; nothing in the API says so yet.
+The entry below has been reworded rather than removed for the same reason: its mechanism survived a
+measurement, its ranking did not.
 
-**Narrowed twice, still not closed.** Since the method writes only the chunk in the middle of its
-3×3, two threads on *different* coordinates no longer write the same sections at all, so the plain
-last-writer-wins case is gone; what remains is the stale read. And a caller going through
-`ChunkLightScheduler` is not exposed to either: a chunk under computation stays marked but is not
-submitted a second time, and a chunk whose mark count moved while its area ran has its result
-discarded rather than written. `ChunkLightArea` says the same thing at its own level — it is safe to
-share between threads, but two threads computing *overlapping* areas is not made safe there either,
-and the scheduler is what keeps that from happening. The item stands for everyone who calls the
-service directly.
-
-### 2. `ChunkLightArea` does not read the diagonal chunks of its ring
-
-The ring of an area is built from the face neighbours of every chunk in it, so a chunk that touches
-the area only at a corner is never read. A light source in such a chunk reaches the area through the
-chunk between the two, and that chunk *is* in the ring — but only its own light is exchanged, and its
-own light does not contain what it received from its diagonal neighbour, because a ring chunk's state
-is computed from its block states alone. The source is therefore missing from the result.
-
-This is the same family as the ring darkening just fixed in `calculateWithNeighbours` — a chunk whose
-light matters is not being read — but smaller, and in the newer type. Smaller because it costs a
-level: a source in a diagonal chunk has travelled at least one chunk before it arrives, so what it
-can still contribute at the edge of the area is bounded, and it is invisible in every test that
-places its sources inside the area or on a face.
-
-The obvious fix is to add the four diagonals of every area chunk to the ring, which for a one-chunk
-area is exactly the 3×3 `calculateWithNeighbours` reads. That is also the trade: the ring grows, and
-the ring is what every pass pays for. It is the reason `calculateWithNeighbours` was not deprecated
-in favour of `ChunkLightArea` — for a single chunk the older method is still the more accurate of the
-two, and the area is the cheaper one for several.
-
-### 3. The opacity tables are rebuilt on every pass
+### 1. The opacity tables are rebuilt on every pass
 
 `ChunkLightArea#read` calls `ChunkLightService#opacityOf` for every chunk of the area *and* of its
-ring, on every pass, whether or not anything in that chunk moved. Building those tables is the
-expensive part of lighting — that is the whole argument area forming rests on — so now that the light
-itself is kept between passes and a changed position is replayed onto it, this is the largest
-remaining cost block by a wide margin.
+ring, on every pass, whether or not anything in that chunk moved. Only the sections a change touched
+need a new table; the rest is rebuilt from block states identical to the ones the previous pass read.
+A ring chunk that nothing marked is the clearest case: read once per pass, per kind of light, purely
+to be handed to a border exchange that will produce the same border it produced last time.
 
-Only the sections a change touched need a new table. The rest is being rebuilt from block states that
-are identical to the ones the previous pass read, which is work whose result is known in advance. A
-ring chunk that nothing marked is the clearest case: it is read once per pass, per kind of light,
-purely to be handed to a border exchange that will produce the same border it produced last time.
+**How much that is, measured:** between a sixth and a fifth of a pass.
+
+| Area | whole pass | opacity tables | share |
+| ---: | ---: | ---: | ---: |
+| 1 | 5532.4 ± 546.9 µs | 1070.9 ± 49.0 µs | 19.4 % |
+| 4 | 9524.1 ± 130.3 µs | 1938.6 ± 130.4 µs | 20.4 % |
+| 16 | 28010.8 ± 3050.6 µs | 4397.0 ± 174.6 µs | 15.7 % |
+
+<sub>`AreaPassStageBenchmark.wholePass` / `.opacityTablesOnly`, AMD Ryzen 7 5800X, JDK 25.0.3,
+3 forks, 3 warmup and 5 measurement iterations of 1 s, single thread. Both methods run over the
+identical chunk set, so the share is an upper bound on what a perfect cache could remove — a real one
+pays for lookup, invalidation and eviction, and cannot cache the sections a change touched.</sub>
+
+<sub>A single-fork run of the same benchmark gave 21.4 / 19.4 / 18.8 % and looked like a share that
+falls as the area grows. It does not: the three-fork figures are not monotone, and the whole-pass
+column moved by up to 25 % between the two runs — 22 296 µs against 28 011 µs at area 16, which is
+also where the interval is widest. The trend was an artefact of one fork, and the number worth
+quoting is the range, not the slope.</sub>
+
+This entry used to say the tables were "the largest remaining cost block by a wide margin". That was
+written before `69381af`, which took the per-section table from 31.33 µs to 8.07 µs and left
+`propagate` as the dominant stage at 31.41 µs — a change item 3 of this list records while this entry
+was not pulled along with it. The mechanism proposed below is sound; the ranking was not.
 
 Keeping the tables has the shape the kept light already has — a bound, a least-recently-used eviction,
 and an invalidation driven by the same reported positions — so the mechanism exists and would be
 reused rather than invented. What it has to answer that the kept light does not is that a table is
 per section rather than per chunk, so the bound is in sections and the invalidation has to map a
-position to one.
+position to one. **And it has to earn a fifth against the risk it carries:** a wrongly invalidated
+table produces light that is never recomputed, because writing light clears the update flag of the
+section.
 
-### 4. Two things that are argued rather than tested
+### 2. Two things that are argued rather than tested
 
 - **Stale header entries.** `locations` and `timestamps` are `AtomicIntegerArray` now, so a reader
   cannot see a stale `0` and turn a present chunk into a regenerated one. That is ruled out by
@@ -768,11 +764,12 @@ position to one.
   a handle in use by a thread stays open beyond it for the duration of that access. Deliberate, and
   documented at the field, but it means the limit is a cache size and not a resource guarantee.
 
-### 5. Smaller items
+### 3. Smaller items
 
 - Border exchange between chunks settles one ring deep; a fully converged result over a large area
-  needs the exchange repeated. The part of this that was outright wrong — writing the ring back — is
-  fixed; item 2 is the part that is still a gap in what gets *read*.
+  needs the exchange repeated. Both parts that were outright wrong are fixed: writing the ring back,
+  and the ring not reaching the diagonal chunks of the area (#24). What remains is the depth of the
+  exchange itself, which is deliberate.
 - An area split at `maxAreaSize` leaves a seam between its two parts for one tick, because each part
   reads the other as its ring and only the next pass settles it. Deliberate — the alternative is an
   unbounded area — and it is the reason the cap is a constructor argument rather than a constant.
@@ -796,7 +793,7 @@ position to one.
   [Where the time goes in the light path](Measured-Results#where-the-time-goes-in-the-light-path)
   and carrying no
   interval there, and the empty section with one source is no longer the row
-  that loses — but the table is still built whether or not it is read more than once. Item 3 is the
+  that loses — but the table is still built whether or not it is read more than once. Item 1 is the
   same waste one level up: not "is this table read twice" but "was this table already built last
   tick".
 - `seed` walks all 4096 positions a second time only to find the emitters. Writing them during the
