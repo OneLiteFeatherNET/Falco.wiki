@@ -446,9 +446,10 @@ for the whole trial, which the source argues cannot grow the file without bound 
 frees the old sectors after reserving the new ones. `ChunkSaveComparisonBenchmark` writes through
 both loaders for the whole trial, and both keep internal caches that are warm after the first
 invocations — this one is not discussed anywhere. `AreaVsPerChunkBenchmark` re-lights the same chunks
-for the whole trial; its javadoc claims a per-iteration rebuild that does not exist, though the risk
-that claim was defending against is avoided anyway, because JMH runs each `@Benchmark` method as its
-own trial with a fresh state instance and `area` therefore never sees `perChunk`'s output.
+for the whole trial, which its javadoc now states — the risk that used to be argued away with a
+per-iteration rebuild is avoided by a different mechanism anyway, because JMH runs each `@Benchmark`
+method as its own trial with a fresh state instance and `area` therefore never sees `perChunk`'s
+output. What re-lighting already lit chunks does to the number is untested.
 `IncrementalVsFullBenchmark` toggles its block between two states so the world alternates rather than
 drifting, which is the right mitigation and is stated in the source.
 

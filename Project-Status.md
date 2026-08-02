@@ -447,7 +447,7 @@ Five types, and only one of them holds behaviour:
 
 | Type | Responsibility |
 | --- | --- |
-| `FalcoLightingChunk` | Three overrides, each of which only reports something. `setBlock` reports the changed *position*, `onLoad` reports a change of unknown extent, `tick` triggers the pass, `onLightUpdated` sends. |
+| `FalcoLightingChunk` | Five overrides, none of which computes light. `setBlock` reports the changed *position*, `onLoad` reports a change of unknown extent, `tick` triggers the pass; `invalidate` and `onLightUpdated` serve the cached light packet this chunk sends its viewers. |
 | `ChunkLightScheduler` | The dirty set, the once-per-tick trigger, area forming, the executor, back pressure and the staleness rule. All the complexity, at one address. |
 | `ChunkArea` | A chunk coordinate pair, and the flood fill that cuts a dirty set into capped connected groups. Pure arithmetic, no Minestom, so both its rules are testable without a server. |
 | `ChunkLightArea` | Computes one group in a single pass: reads its chunks plus one ring, exchanges borders until settled, writes back the group and never the ring. Keeps the light of a chunk *on its own*, bounded and least-recently-used, so the next pass replays the reported positions on it instead of searching the chunk again. |

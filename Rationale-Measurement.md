@@ -626,10 +626,10 @@ source argues this. `IncrementalVsFullBenchmark` toggles one block between two s
 invocation, which keeps the world alternating rather than drifting, and says so. Two cases are not
 discussed anywhere: `ChunkSaveComparisonBenchmark` writes through both loaders for a whole trial and
 both keep internal caches that are warm after the first invocations, and `AreaVsPerChunkBenchmark`
-re-lights the same chunks for the whole trial — its javadoc claims a per-iteration rebuild that the
-annotations do not provide. The conclusion it supports survives, because a fourfold to sixfold gap is
-far outside anything repeated lighting of the same chunks could produce, but the stated mechanism is
-not the real one and should not be repeated.
+re-lights the same chunks for the whole trial, which its javadoc states since the correction of
+2026-08-02 — it had claimed a per-iteration rebuild the annotations never provided. The conclusion it
+supports survives, because a fourfold to sixfold gap is far outside anything repeated lighting of the
+same chunks could produce; what that repetition does to the third digit has not been measured.
 
 **The thread series is four sessions, not one curve.** Because JMH takes one `-t` per run, the rows
 of the region-file table were produced by four separate invocations at different times. Nothing

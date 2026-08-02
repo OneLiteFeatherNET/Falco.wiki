@@ -715,10 +715,6 @@ Five types, and only one of them holds any behaviour:
 | `ChunkLightArea` | Computes one group in a single pass: reads its chunks plus one ring, exchanges borders until settled, writes back the group and never the ring. Keeps the light of each chunk it has computed, so the next pass replays the reported changes on it. |
 | `LightUpdateAware` | The hook Minestom does not have, so a computed result can be delivered without knowing which chunk type it belongs to. |
 
-<!-- TODO(maintainer): the class javadoc of FalcoLightingChunk says "Three overrides" and the class
-     carries five @Override members (setBlock, onLoad, tick, invalidate, onLightUpdated). The row
-     above states the count read off the source; the javadoc needs the same correction in the
-     repository. -->
 
 
 **A change marks the 3×3, not just the chunk it happened in.** A lamp on the eastern edge of a chunk

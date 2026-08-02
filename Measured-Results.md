@@ -589,11 +589,12 @@ each `@Benchmark` method as its own trial with its own state instance, so `area`
 `perChunk`'s output or the reverse. A gap of four to six times is also far outside anything repeated
 lighting of the same chunks could plausibly produce in one direction only.
 
-<!-- TODO(maintainer): the class javadoc of AreaVsPerChunkBenchmark states "The chunks are rebuilt
-     per iteration so neither side benefits from the light the other one left behind." There is no
-     per-iteration rebuild — @Setup is Level.Trial. The conclusion holds for a different reason
-     (separate trials, separate state instances), but the stated mechanism is wrong. Repository fix,
-     not a wiki fix. -->
+<!-- Resolved 2026-08-02 in the repository: the javadoc now states that @Setup is Level.Trial and
+     that separate trials, not a per-iteration rebuild, are what keep the two sides apart. One thing
+     it newly admits and nobody has measured: within a trial the chunks are not rebuilt and both
+     methods write light into them, so every iteration after the first re-lights already lit chunks.
+     Raising the setup to Level.Iteration would settle whether that moves the number — and would
+     leave the configuration this table was measured under, so it is a decision rather than a fix. -->
 
 The criterion was that an area of *n* chunks has to be measurably cheaper than *n* separate
 `calculateWithNeighbours` calls, and that if it were not, the simpler per-chunk design would be the
