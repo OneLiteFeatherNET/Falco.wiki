@@ -322,23 +322,17 @@ open-sky rows do not separate the engines. The 64-source row is the weaker of th
 side — ±32.73 on a mean of 150.42 is 22 % — which is itself informative: with mixed levels Falco's
 own cost becomes less predictable, not just higher.
 
-The size of the regression at 64 sources in an open section is quoted in
-[Measured Results](Measured-Results) as a rise from 112.7 to 150.4 µs, about 33 %. The value 112.7
-appears in no published table — the UNIFORM 64 / 0 % row above is 109.2 ± 1.6 — so both that figure
-and the percentage derived from it are untraceable and are repeated here only so nobody re-derives
-them by accident.
-<!-- TODO(maintainer): 112.7 µs has no source table; confirm the run it came from or drop the
-     sentence. The dependent "about 33 %" inherits the same status. Do not substitute 109.2.
-     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
-     ed83cad are published in Measured Results under With sources of mixed brightness. The
-     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
-     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
-     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
-     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
-     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
-     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
-     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
-     published table 109.2. -->
+The size of the regression at 64 sources in an open section was once quoted as a rise from 112.7 to
+150.4 µs, about 33 %. **The 112.7 was never traceable** — it appears in no published table, and the
+`UNIFORM` 64 / 0 % row above is 109.2 ± 1.6 — so it has been dropped rather than reconciled, and no
+figure has been substituted for it. Substituting 109.2 would have invented a measurement.
+
+The claim it was carrying does hold, and now rests on a run that can be looked up. A two-fork re-run
+of both cells on 2026-08-02 puts Falco at 109.88 ± 1.47 under `UNIFORM` against 155.73 ± 8.44 under
+`MIXED` — **a rise of 41.7 %** on disjoint intervals, with conservative bounds of 32.3 % to 51.4 %.
+Mixed levels therefore cost Falco something between a third and half again, and the old "about a
+third" sat at the bottom of that range rather than at its centre. The run and its conditions are
+under [With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness).
 
 The cause is a property of the search that the uniform benchmark could not see. A plain FIFO queue
 delivers positions in level order only while every source starts at the same level. With mixed

@@ -280,27 +280,18 @@ and not that Falco leads by a few percent.
 the lead is the same size as with uniform sources.
 
 The regression against uniform sources is reported rather than left out, because a benchmark that
-only shows its best case is worth nothing. Its size has been stated as **about 33 %**, and that
-figure needs its base named: [Rationale: Measurement](Rationale-Measurement) records that it is
-anchored against a `UNIFORM` re-run at these same short settings — 112.7 µs at 64 sources and 0 %
-solid — and **not** against the 109.2 µs of the longer run in the table above. Re-deriving it from
-the two published tables gives a different answer, and that answer would be wrong, because the two
-tables were measured at different iteration counts. The re-run itself is published in no table on
-either page, so the 33 % currently rests on a number a reader cannot look up.
+only shows its best case is worth nothing. Its size was long stated as **about 33 %**, anchored
+against a `UNIFORM` figure of 112.7 µs that appeared in no table on either page — a number a reader
+could not look up. It has been dropped, and nothing was substituted for it: re-deriving the
+percentage from the two published tables would compare runs measured at different iteration counts,
+and taking the 109.2 µs of the longer run as its base would invent a measurement.
 
-<!-- TODO(maintainer): the 112.7 µs anchor and the "about a third" derived from it have no published
-     source table. Publish the UNIFORM re-run at -wi 3 -i 5, or drop the derived percentage. Do not
-     re-derive it against 109.2: that is a different run configuration.
-     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
-     ed83cad are published in Measured Results under With sources of mixed brightness. The
-     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
-     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
-     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
-     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
-     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
-     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
-     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
-     published table 109.2. -->
+**The regression is now measured at 41.7 %**, from a two-fork re-run of both cells on 2026-08-02:
+Falco 109.88 ± 1.47 under `UNIFORM` against 155.73 ± 8.44 under `MIXED`, disjoint intervals, with
+conservative bounds of 32.3 % to 51.4 %. Both cells come from the same run at the same settings,
+which is what the old figure could not offer. The run is set out under
+[With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness).
+
 
 </details>
 

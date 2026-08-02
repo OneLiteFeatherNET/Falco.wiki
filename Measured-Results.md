@@ -469,8 +469,12 @@ could not have been restored in any case, having been drawn from overlapping int
 Falco's own cost rises **41.7 %** from `UNIFORM` to `MIXED` at two forks, on disjoint intervals, with
 bounds of 32.3 % to 51.4 %. The "about a third" of the withdrawn sentence sits at the very bottom of
 that range rather than at its centre, so it is not contradicted, but it is not the best estimate
-either. What remains unresolved is where 112.7 came from: these runs measure the `UNIFORM` cell at
-107.59 and 109.88, the published table at 109.2, and none of the three is 112.7.
+either, and it has been replaced by this figure wherever it stood. Where 112.7 came from was never
+established — these runs measure the `UNIFORM` cell at 107.59 and 109.88 and the published table at
+109.2, none of which is 112.7 — so it has been dropped rather than reconciled, and nothing was
+substituted for it. Putting 109.2 in its place would have invented a measurement, and the 41.7 %
+needs no substitute: both of its cells come from one run at one setting, which is the defect the old
+pair had and this one cannot.
 
 **The two open-sky rows resolve no difference.** At 8 sources, `[110.1, 127.9]` against
 `[117.0, 136.1]` overlap; at 64 sources, `[117.7, 183.2]` against `[159.1, 165.3]` overlap, and
@@ -489,25 +493,13 @@ it, which is what the decision under
 [Investigated and deliberately not built](Project-Status#investigated-and-deliberately-not-built)
 was waiting for.
 
-<!-- TODO(maintainer): this paragraph previously read "Mixed brightness costs Falco about 33 %
+<!-- Resolved 2026-08-02. This paragraph used to read "Mixed brightness costs Falco about 33 %
      against UNIFORM — 64 sources at 0 % solid go from 112.7 to 150.4 µs — and the lead in that row
-     falls from 1.30× to 1.06×." The value 112.7 µs appears in no table on this page or any other;
-     the UNIFORM 64 / 0 % row is 109.2 ± 1.6, against which the increase would be 37.7 %, not 33 %.
-     Either 112.7 comes from a run that was never published or it is a transcription error. It has
-     not been changed to 109.2, because that would be inventing a measurement. Confirm the run it
-     came from and restore the sentence, or drop it. The dependent "about 33 %" and the "1.30× to
-     1.06×" pair inherit the same status, and 1.06× is in any case a factor drawn from two
-     overlapping intervals and must not be restored as one.
-     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
-     ed83cad are published in Measured Results under With sources of mixed brightness. The
-     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
-     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
-     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
-     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
-     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
-     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
-     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
-     published table 109.2. -->
+     falls from 1.30× to 1.06×." The 112.7 was never in any table and has been dropped rather than
+     reconciled; 109.2 was not substituted for it, which would have invented a measurement. The
+     two-fork run published above replaces the whole sentence: the rise measures 41.7 % with bounds
+     32.3-51.4 %, and the lead does fall, but to something no factor may be quoted for, because the
+     MIXED intervals overlap. The 1.06× could not have been restored in any case. -->
 
 **The cross-table comparison that used to stand here has been withdrawn** because one of its two
 operands cannot be traced to a published table. What can be said from the tables as they stand: at

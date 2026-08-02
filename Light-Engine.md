@@ -437,13 +437,18 @@ the direction — 109.2 µs at 64 sources under `UNIFORM` against 150.42 µs und
 are two runs at different iteration counts, so the difference is not a measured quantity and no
 percentage is quoted for it here.
 
-<!-- TODO(maintainer): the previous wording read "Held against the same scenario under UNIFORM in the
-     same run, the Falco time at 64 sources in an open section rises by about a third, and the margin
-     over Minestom falls from roughly 1.3× to the 1.06× above". Neither figure is traceable: the two
-     tables come from different runs (-wi 5 -i 10 against -wi 3 -i 5), and the published UNIFORM
-     64 / 0 % margin is 1.16×, not 1.3×. Measured-Results carries the same problem with a 112.7 µs
-     value that appears in no table. Confirm which run produced the 1.3× and the 112.7, or drop both
-     sentences. -->
+Held against the same scenario under `UNIFORM`, Falco's own time at 64 sources in an open section
+rises by **41.7 %**, with conservative bounds of 32.3 % to 51.4 %. That comes from a two-fork re-run
+of both cells in one run at one setting, under
+[With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness); the margin
+over Minestom does fall away, but the `MIXED` intervals overlap and no factor may be quoted for it.
+
+<!-- Resolved 2026-08-02. The previous wording read "…rises by about a third, and the margin over
+     Minestom falls from roughly 1.3× to the 1.06× above". Neither figure was traceable — the two
+     tables came from different runs (-wi 5 -i 10 against -wi 3 -i 5), the published UNIFORM 64 / 0 %
+     margin is 1.16× rather than 1.3×, and the 112.7 µs that Measured Results anchored against
+     appeared in no table. Both are gone, replaced by the re-run above, which measures both cells
+     together and so cannot inherit that defect. -->
 
 If a bucket queue is ever added to the propagator, `emissionMix` is the parameter that will show
 whether it was worth it — the two rows where the intervals overlap are exactly where it would be

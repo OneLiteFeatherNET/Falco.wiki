@@ -671,25 +671,19 @@ quoted as though it were understood.
 `UNIFORM` table was run with `-f 1 -wi 5 -i 10`; the four-scenario `MIXED` table with `-f 1 -wi 3
 -i 5`, which is the class annotation. Ten iterations against five is a materially different sample —
 `t(0.9995, 9)` is 4.78 against 8.61 — so the two tables are not directly comparable and neither their
-absolute values nor their spreads should be laid side by side. [Measured Results](Measured-Results)
-anchors its statement that mixed sources cost Falco about a third against a value of 112.7 µs at 64
-sources and 0 % solid, which does not appear in any published table; the corresponding `UNIFORM` row
-of the longer run is 109.2 ± 1.6. If the 112.7 comes from a `UNIFORM` re-run at the short settings,
-that run is not recorded anywhere, and the derived percentage inherits its status.
+absolute values nor their spreads should be laid side by side. That incomparability is what made the
+old statement about mixed sources untenable: it anchored "about a third" against a `UNIFORM` value of
+112.7 µs at 64 sources and 0 % solid which appeared in no published table, while the corresponding
+row of the longer run reads 109.2 ± 1.6. The 112.7 has been dropped and nothing put in its place —
+substituting 109.2 would have crossed exactly the boundary this paragraph draws.
 
-<!-- TODO(maintainer): 112.7 µs has no source table. Confirm the run it came from, publish it, or
-     drop the sentence and the "about 33 %" that depends on it. Do not substitute 109.2 — that would
-     be inventing a measurement.
-     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
-     ed83cad are published in Measured Results under With sources of mixed brightness. The
-     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
-     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
-     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
-     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
-     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
-     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
-     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
-     published table 109.2. -->
+The replacement measures both cells **in one run at one setting**, which removes the problem rather
+than working around it: 109.88 ± 1.47 against 155.73 ± 8.44, a rise of 41.7 % with bounds of 32.3 %
+to 51.4 %, set out under
+[With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness). It is a
+two-fork run, so its interval covers more than one JVM launch — the only figure on this subject of
+which that is true.
+
 
 **Several published figures carry no uncertainty at all, and no rule above can be applied to them.**
 The four save-stage rows, the five rows of the light stage table, the two fast-path rows, the
