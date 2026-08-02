@@ -297,14 +297,14 @@ Measured before and after `69381af` in one session on the same machine, with a M
 control. **The *After* column is the load-bearing one; the *Before* ratios do not divide out of the
 two columns beside them, which is worked through below the table.** µs/op:
 
-| Sources | Solid | Falco before | Falco after | Minestom | Before | After |
-| ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 1 | 0 % | 74.2 ± 1.9 | 44.5 ± 0.6 | 49.4 ± 1.3 | 1.42× slower | 1.11× faster |
-| 1 | 30 % | 61.8 ± 1.6 | 39.3 ± 0.8 | 62.0 ± 2.0 | 1.03× slower | 1.58× faster |
-| 8 | 0 % | 137.7 ± 7.4 | 98.3 ± 2.4 | 121.1 ± 5.5 | 1.18× slower | 1.23× faster |
-| 8 | 30 % | 144.7 ± 1.8 | 119.3 ± 3.5 | 204.2 ± 3.7 | 1.37× faster | **1.71× faster** |
-| 64 | 0 % | 135.9 ± 2.8 | 109.2 ± 1.6 | 126.5 ± 5.6 | 1.08× slower | 1.16× faster |
-| 64 | 30 % | 152.7 ± 1.8 | 122.6 ± 1.3 | 206.6 ± 4.2 | 1.37× faster | 1.68× faster |
+| Sources | Solid | Falco before | Falco after | Minestom | After |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 0 % | 74.2 ± 1.9 | 44.5 ± 0.6 | 49.4 ± 1.3 | 1.11× faster |
+| 1 | 30 % | 61.8 ± 1.6 | 39.3 ± 0.8 | 62.0 ± 2.0 | 1.58× faster |
+| 8 | 0 % | 137.7 ± 7.4 | 98.3 ± 2.4 | 121.1 ± 5.5 | 1.23× faster |
+| 8 | 30 % | 144.7 ± 1.8 | 119.3 ± 3.5 | 204.2 ± 3.7 | **1.71× faster** |
+| 64 | 0 % | 135.9 ± 2.8 | 109.2 ± 1.6 | 126.5 ± 5.6 | 1.16× faster |
+| 64 | 30 % | 152.7 ± 1.8 | 122.6 ± 1.3 | 206.6 ± 4.2 | 1.68× faster |
 
 <sub>`LightEngineComparisonBenchmark.falco` / `.minestom`, one section, `emissionMix = UNIFORM`
 (every source a glowstone block), `lightSources` and `occlusionPercent` as in the first two columns,
@@ -327,33 +327,31 @@ of the six pairs is under 5 %, and the rule permits two decimals up to 10 % — 
 stand as they are. The bounds are still the better form of each, and they are why the bounds column
 exists.
 
-**One row of the *Before* column does not support its factor**, and it is worth saying so rather than
-letting it stand because it flatters the *After* column by contrast. At 1 source and 30 % solid the
-before figure is `[60.2, 63.4]` against Minestom's `[60.0, 64.0]` — overlapping, so `1.03× slower` is
-not a resolved difference and the honest reading of that cell is "level". The other five *Before*
-rows are disjoint against the published Minestom column, so their **direction** is resolved.
+**A *Before* ratio column stood here and has been removed.** Not one of its six cells could be
+recovered from the columns printed beside it: 74.2 / 49.4 is 1.50 where the cell said 1.42;
+137.7 / 121.1 is 1.14 against 1.18; 204.2 / 144.7 is 1.41 against 1.37; 206.6 / 152.7 is 1.35 against
+1.37; 135.9 / 126.5 is 1.07 against 1.08; and at 1 source and 30 % solid, 61.8 against 62.0 puts
+Falco marginally ahead where the cell said 1.03× behind — so even that *direction* did not follow.
+Five of the six missed by more than a rounding step.
 
-**Their magnitudes are not reproducible from the columns printed beside them, and a reader checking
-the table will find that in a minute.** Divide *Falco before* by *Minestom* and **not one of the six
-*Before* cells comes back**: 74.2 / 49.4 is 1.50, not 1.42; 137.7 / 121.1 is 1.14, not 1.18;
-204.2 / 144.7 is 1.41, not 1.37; 206.6 / 152.7 is 1.35, not 1.37; 135.9 / 126.5 is 1.07, not 1.08;
-and 61.8 against 62.0 puts Falco marginally ahead rather than 1.03× behind, so that cell's
-*direction* does not follow either. Five of the six miss by more than a rounding step.
 The *After* column reproduces exactly on all six rows, which is what identifies the published
-Minestom column as the one the *After* run was measured against. The likeliest explanation for the
-*Before* column is that its ratios were taken against a Minestom measurement from the earlier run
-that was never published — but that is a reading, not a record, and it is marked below rather than
-assumed. **Until it is settled, the *Before* column carries a direction and an order of magnitude
-and nothing finer; the *After* column, whose arithmetic checks out against the two columns beside
-it, is the load-bearing one.**
+Minestom column as the one the *After* run was measured against. The likeliest reading is that the
+*Before* ratios were taken against a Minestom measurement from the earlier run that was never
+published. **A ratio computed against an unpublished operand cannot be repaired by dividing the
+published ones**, and the run that would settle it is not recoverable: the pair compares two Falco
+versions on one machine, so re-measuring would require both commits in one process on that same
+machine. The column is therefore gone rather than corrected.
 
-<!-- TODO(maintainer): the Before ratio column of the table above does not follow from the Falco
-     before and Minestom columns printed with it — see the five worked divisions in the paragraph
-     above. Nothing has been recomputed or corrected here, because a ratio that was computed against
-     an unpublished operand cannot be repaired by dividing the published ones. Either publish the
-     Minestom column of the pre-69381af run, which would make the Before ratios checkable and would
-     also make the pair a genuine two-run repeat of the Minestom side, or delete the Before ratio
-     column and leave the two Falco columns to speak for themselves. -->
+**The two Falco columns and the Minestom column are measurements and remain**, and they carry what
+the pair was published to show: Falco's own time falls on every row between the two commits, from
+74.2 to 44.5 at one source in open sky and from 152.7 to 122.6 at 64 sources at 30 % solid. That
+comparison needs no Minestom column at all. What is gone is only the arithmetic nobody could check.
+
+<!-- Resolved 2026-08-02 by deletion, which was the second of the two options this marker gave. The
+     first — publishing the Minestom column of the pre-69381af run — is not available: that run was
+     never recorded, and it cannot be re-created, because the pair compares two Falco versions on one
+     machine and would need both commits measured in one process on that same machine. Two CI runs
+     land on different CPUs and would not answer it. The measured columns are untouched. -->
 
 **Minestom is the natural control for this pair of runs, because its code did not change across
 `69381af`** — that is what makes a before-and-after comparable at all. What is published is one
