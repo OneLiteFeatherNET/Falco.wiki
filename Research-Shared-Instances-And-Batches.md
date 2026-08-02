@@ -167,6 +167,26 @@ Minestom upgrade can break. Build it when a caller asks for it, and when it is b
 viewer union with a test, because that is the part that silently degrades to "the other players see
 nothing" if a future `Chunk` stops routing through `getViewers()`.
 
+**How it was actually built: neither of the two options above**
+
+The question this section asked was whether a `FalcoInstance` can back a shared instance. It cannot,
+and everything above about that is still true. Stage 4 asked a different question and gave up the
+premise instead: the block owner is a plain `InstanceContainer` whose chunk supplier is
+`FalcoChunk::new`, and `FalcoSharedInstance extends SharedInstance` on top of it.
+
+With the premise gone, so is the wall. The constructor is satisfied, `InstanceManager
+#registerSharedInstance` takes any subclass, `InstanceContainer#addSharedInstance` is reached by
+`InstanceManager` from inside its own package and never by Falco, and `areLinked` — which compares
+`getInstanceContainer()` and not a class — answers **true**. The measured `areLinked(foreign,
+falcoSharedView) = false` in the list above stands as a statement about the delegating view that was
+never built; it does not describe what exists.
+
+The viewer union this section worried about is not needed either. `Chunk`'s constructor takes
+`instanceContainer.getSharedInstances()`, and a `FalcoSharedInstance` is in that list, so the players
+of a view are viewers of the container's chunks without a line of Falco code. The cost is the one
+this section did not price: the container is the block owner, its `UNSAFE_setBlock` is
+`private synchronized`, and a shared world therefore keeps the instance monitor on every write.
+
 ## 2. Batch integration
 
 ### The assessment is literally true and practically irrelevant
