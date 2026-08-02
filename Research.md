@@ -3,8 +3,8 @@
 Findings from the investigations run while building the experimental Anvil chunk loader and the
 instance. They are kept because each one answers a question that cost real effort to answer and that
 will be asked again: *can we replace this part of Minestom, and is it worth it?* This page says what
-the five documents are, how they were produced, and how much weight a reader should give them. It is
-not itself a source for any claim; every fact lives in the document that established it.
+each document is, how it was produced, and how much weight a reader should give it. It is not itself
+a source for any claim; every fact lives in the document that established it.
 
 ## How these documents were produced, and what that licenses
 
@@ -36,7 +36,7 @@ document and a rationale page disagree, the rationale page wins: [Rationale: Ins
 Chunks](Rationale-Instances-And-Chunks) discards the 19.8× figure from [Research: Instance
 Container](Research-Instance-Container) as non-reproducible, and it is right to.
 
-## The five documents
+## The documents
 
 | Document | Question | Verdict |
 | --- | --- | --- |
@@ -45,6 +45,7 @@ Container](Research-Instance-Container) as non-reproducible, and it is right to.
 | [Light Engine](Research-Light-Engine) | A faster, lower-memory light engine | **Feasible**, and a prototype was faster in an unrepeated probe, but worth nothing for pre-lit worlds |
 | [Shared Instances and Batches](Research-Shared-Instances-And-Batches) | Shared instances and batch integration for `FalcoInstance` | **Split** — shared instances are walled off but the capability is cheaply rebuildable; the batch gap writes a field nothing can read |
 | [Instance Performance](Instance-Performance-Research) | Where a speed advantage for `falco-instance` could exist at all | **Hypothesis only.** Nothing in it is measured, and the module claims no speed advantage |
+| [Fluent API](Research-Fluent-API) | A fluent construction surface for the three modules — builders, terminal methods, lifecycle and observer slots | **Built**, as [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16). The page is the investigation as it stood before, kept unrewritten; the code departs from it in three places, each marked where it happens |
 
 **Provenance.** The first three were written on 2026-07-31 and entered the repository at
 [`fc0aef5`](https://github.com/OneLiteFeatherNET/Falco/commit/fc0aef5); *Shared Instances and

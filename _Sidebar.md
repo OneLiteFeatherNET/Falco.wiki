@@ -30,17 +30,17 @@
   - [Measurement](Rationale-Measurement)
 
   </details>
-- [Research](Research) — the index for the five investigations
-  <details><summary>the five</summary>
+- [Research](Research) — the index for the investigations
+  <details><summary>the six</summary>
 
   - [Exception Hierarchy](Research-Exception-Hierarchy)
   - [Instance Container](Research-Instance-Container)
   - [Light Engine](Research-Light-Engine)
   - [Shared Instances and Batches](Research-Shared-Instances-And-Batches)
   - [Instance Performance](Instance-Performance-Research)
+  - [Fluent API](Research-Fluent-API) — a record, not a reference
 
   </details>
-- [Research: Fluent API](Research-Fluent-API) — the investigation behind the builders; a record, not a reference
 
 **Working on the build**
 

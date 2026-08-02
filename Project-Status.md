@@ -9,9 +9,11 @@ the engine work is [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](L
 the project is built and released is [Contributing](Contributing) — and it is written for someone
 auditing the claims rather than for someone using the library.
 
-**[Measured Results](Measured-Results) owns every measured table in the wiki.** Where a table
-appears on more than one page, the copy under [Measured](Measured-Results#measured) is the one that
-is right, and a correction is made there first and propagated outwards. The same holds for the count
+**Where a measured table appears on more than one page, the copy under
+[Measured](Measured-Results#measured) is the one that is right**, and a correction is made there
+first and propagated outwards. The exception is stated on the page that holds it:
+[Anvil Chunk Loader](Anvil-Chunk-Loader) publishes two runs of the loader table that appear nowhere
+else. The same holds for the count
 of cross-run repeats, which is stated under
 [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
@@ -864,7 +866,7 @@ again.
 | [Light Engine](Light-Engine) | Usage, design, where resources are saved, limits |
 | [Benchmarking](Benchmarking) | How to run the benchmarks and what each measures |
 | [Rationale: Measurement](Rationale-Measurement) | What the `±` means, what one fork does and does not cover, and why the numbers on this page are believable at the precision they are stated |
-| [Research](Research) | The five research documents, how each was produced, and how much weight its findings carry — the structural ones do, the probe numbers do not |
+| [Research](Research) | The research documents, how each was produced, and how much weight its findings carry — the structural ones do, the probe numbers do not |
 
 ## References
 

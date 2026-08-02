@@ -62,7 +62,7 @@ trust the code, and for whoever re-opens one of these questions later:
 Findings from the multi-agent investigations run while building the experimental Anvil chunk loader
 and the instance, kept because each answers a question that will be asked again:
 
-- [Research](Research) — overview of the five investigations and the recurring lesson across them.
+- [Research](Research) — overview of the investigations and the recurring lesson across them.
 - [Research: Exception Hierarchy](Research-Exception-Hierarchy)
 - [Research: Instance Container](Research-Instance-Container)
 - [Research: Light Engine](Research-Light-Engine)

@@ -417,7 +417,7 @@ largest single limitation of the evidence base. Raising `@Fork` on the six class
 wall clock and no code.
 
 **Four cross-run repeats exist, and they are worth more than any interval here.** The register is
-[Measured Results](Measured-Results), which owns every measured table; the four are the four-thread
+[Measured Results](Measured-Results), which collects the measured tables; the four are the four-thread
 read comparison at two forks and ten iterations (above), the second single-fork run of the whole
 loader table published in [Anvil Chunk Loader](Anvil-Chunk-Loader), `IncrementalVsFullBenchmark`,
 where an independent earlier run gave 1.96× / 6.40× / 3.95× against the published

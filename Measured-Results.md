@@ -7,9 +7,12 @@ cover. It deliberately explains nothing — how the loader and the engine work i
 of these runs is [Benchmarking](Benchmarking) — and it is written for someone auditing a number
 rather than for someone using the library.
 
-**This page owns every measured table in the wiki.** Where a table appears on more than one page,
-the copy below is the one that is right, and a correction is made here first and propagated
-outwards. The rest of the working record — the structural facts, the decisions these runs fed, the
+**Where a measured table appears on more than one page, the copy below is the one that is right**,
+and a correction is made here first and propagated outwards. Not every table in the wiki is here:
+[Anvil Chunk Loader](Anvil-Chunk-Loader) publishes an independent second run of the loader table
+that appears nowhere else, and the two-fork four-thread control beside it — the only published run
+whose `±` covers more than one JVM launch. A page carrying a run of its own says so where the table
+stands. The rest of the working record — the structural facts, the decisions these runs fed, the
 defects found and fixed, and what is still open — is [Project Status](Project-Status).
 
 > **Read this before quoting a number.** Everything measured here comes from *one* machine, on *one*

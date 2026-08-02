@@ -544,7 +544,7 @@ published `±` figures are therefore **narrower than the true uncertainty**, on 
 whose conclusions matter most.
 
 **Four genuine repeats exist, and they are the answer to the objection above.** The register of them
-is [Measured Results](Measured-Results), which owns every measured table.
+is [Measured Results](Measured-Results), which collects the measured tables.
 `IncrementalVsFullBenchmark` was run independently twice, and the incremental path came out cheaper
 by 1.96× / 6.40× / 3.95× on the earlier run against 2.07× / 5.60× / ≈ 3.7× on the published one.
 `AreaVsPerChunkBenchmark` at nine chunks put the area pass 5.37× cheaper and, on an independent
