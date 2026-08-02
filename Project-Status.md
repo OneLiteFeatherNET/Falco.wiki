@@ -711,12 +711,24 @@ individual results: none of them was closed by building what the entry proposed.
   it turned out to be bounded in a way the entry did not suggest — the ring grows by the corners of
   its bounding box, so a 4×4 area reads 36 chunks instead of 32.
 
-The entry below has been reworded rather than removed for the same reason: its mechanism survived a
-measurement, its ranking did not.
+A fourth left it later the same day, and it is the one exception to the sentence above — it *was*
+closed by building what it proposed, though not in the shape it proposed:
 
-### 1. The opacity tables are rebuilt on every pass
+- *The opacity tables are rebuilt on every pass*
+  ([#34](https://github.com/OneLiteFeatherNET/Falco/pull/34)). The entry asked for an invalidation
+  that maps a changed position to a section, on the grounds that a table is per section rather than
+  per chunk. What was built invalidates per **chunk**, because rebuilding one section still means
+  reading that section's block states and the reading is what the table costs — a per-section bound
+  would have bought a fraction of a rebuild at the price of a second index. The entry below is kept
+  in full because the measurement in it is what said the mechanism was worth building at all.
 
-`ChunkLightArea#read` calls `ChunkLightService#opacityOf` for every chunk of the area *and* of its
+### Resolved in #34: the opacity tables are rebuilt on every pass
+
+*The entry as it stood is kept unchanged down to* **What was built** *— the measurement in it is
+what decided the mechanism was worth building, and it still describes what the recalculating path
+pays.*
+
+`ChunkLightArea#read` called `ChunkLightService#opacityOf` for every chunk of the area *and* of its
 ring, on every pass, whether or not anything in that chunk moved. Only the sections a change touched
 need a new table; the rest is rebuilt from block states identical to the ones the previous pass read.
 A ring chunk that nothing marked is the clearest case: read once per pass, per kind of light, purely
@@ -753,8 +765,8 @@ worth quoting on its own.</sub>
 
 This entry used to say the tables were "the largest remaining cost block by a wide margin". That was
 written before `69381af`, which took the per-section table from 31.33 µs to 8.07 µs and left
-`propagate` as the dominant stage at 31.41 µs — a change item 3 of this list records while this entry
-was not pulled along with it. The mechanism proposed below is sound; the ranking was not.
+`propagate` as the dominant stage at 31.41 µs — a change item 2 of this list records while this
+entry was not pulled along with it. The mechanism proposed below is sound; the ranking was not.
 
 `propagate` has since moved again, downwards: #28 resolves the opposite face once at class load
 instead of once per neighbour, which took the same stage under the same parameters from
@@ -764,14 +776,54 @@ changing the ranking it corrects: `propagate` is still the larger of the two, an
 still not "the largest remaining cost block by a wide margin".
 
 Keeping the tables has the shape the kept light already has — a bound, a least-recently-used eviction,
-and an invalidation driven by the same reported positions — so the mechanism exists and would be
-reused rather than invented. What it has to answer that the kept light does not is that a table is
-per section rather than per chunk, so the bound is in sections and the invalidation has to map a
-position to one. **And it has to earn a fifth against the risk it carries:** a wrongly invalidated
-table produces light that is never recomputed, because writing light clears the update flag of the
-section.
+and an invalidation driven by the same reported positions — so the mechanism existed and was reused
+rather than invented. **And it had to earn a fifth against the risk it carries:** a wrongly
+invalidated table produces light that is never recomputed, because writing light clears the update
+flag of the section.
 
-### 2. Two things that are argued rather than tested
+#### What was built, and what it turned out to be worth
+
+The tables now live in the same bounded entry as the kept light, tied to a version that
+`recordChange` and `forget` move on. The version is read before the block states and stored with
+them, so a change landing between the two costs a rebuild rather than leaving a stale table behind.
+
+Two consequences were not in the entry above and are the larger half of the result. A table is not a
+*kind* of light, so the sky pass reuses what the block pass built instead of reading every chunk a
+second time. And the ring is where most of the saving is: a ring chunk is read by every area it
+borders and written by none, and the eight neighbours of an edit are marked precisely because their
+light changed **while their own blocks did not** — which `ChunkLightScheduler#markChanged` already
+said in a comment while rebuilding their tables anyway.
+
+Counted over the 3×3 group the scheduler forms around one edit, so 9 chunks plus a ring of 16:
+
+| | tables built, before | after |
+| --- | ---: | ---: |
+| first block pass over the group | 25 | 25 |
+| the sky pass that follows it | 25 | **0** |
+| a pass after one block changed | 25 | **1** |
+| a pass with nothing changed | 25 | **0** |
+
+A steady tick built **50** table sets and now builds **1**. These are counts and carry no `±`: they
+are exact, identical on every machine, and unaffected by load or JIT. `ChunkLightArea#tableBuilds()`
+is public so a server can ask the same question of its own world.
+
+<sub>`IncrementalVsFullBenchmark.incremental` measured 11886.76 ± 175.24 → 7246.38 ± 91.72 µs at
+`sky=false` and 8510.68 ± 102.30 → 4616.11 ± 203.26 µs at `sky=true`, which is **−39.0 %** and
+**−45.8 %**. Those are two `ubuntu-latest` runs of the `Benchmark` workflow on **different CPU
+models**, so the absolute figures are not comparable and belong in no published table; what makes
+the pair readable is that the same jar also measures `full()`, which this change does not touch and
+which moved by 6.0 % and 1.1 % between the two runs. The portable form is the ratio inside one job:
+`full` ÷ `incremental` went from 1.76× to 2.71× and from 7.39× to 13.47×. Runs 30754926812 and
+30754931454, `custom` profile, 3 forks, JMH 1.37, JVM 25.0.3.</sub>
+
+**What it does not cover.** `compute(…)`, the recalculating path, keeps nothing and still builds
+every table on every pass. That is its documented contract — a caller with no revisions to offer has
+reported no changes either — so it has no basis to reuse anything, and the share measured in the
+table above is still exactly what that path pays. What it costs is memory on top of the light, under
+the same bound of chunks but not the same size per chunk: a uniform section holds no arrays at all
+and a fully mixed one holds 8 KB, so the figure is a property of the world rather than a constant.
+
+### 1. Two things that are argued rather than tested
 
 - **Stale header entries.** `locations` and `timestamps` are `AtomicIntegerArray` now, so a reader
   cannot see a stale `0` and turn a present chunk into a regenerated one. That is ruled out by
@@ -781,7 +833,7 @@ section.
   a handle in use by a thread stays open beyond it for the duration of that access. Deliberate, and
   documented at the field, but it means the limit is a cache size and not a resource guarantee.
 
-### 3. Smaller items
+### 2. Smaller items
 
 - Border exchange between chunks settles one ring deep; a fully converged result over a large area
   needs the exchange repeated. Both parts that were outright wrong are fixed: writing the ring back,
@@ -810,9 +862,11 @@ section.
   [Where the time goes in the light path](Measured-Results#where-the-time-goes-in-the-light-path)
   and carrying no
   interval there, and the empty section with one source is no longer the row
-  that loses — but the table is still built whether or not it is read more than once. Item 1 is the
-  same waste one level up: not "is this table read twice" but "was this table already built last
-  tick".
+  that loses — but the table is still built whether or not it is read more than once. The same waste
+  one level up was "was this table already built last tick", and #34 answered that one. This is the
+  question *inside* a single pass and is untouched by it: on the recalculating path, and on the
+  first pass over any chunk, the table is still built in full before anyone knows how much of it is
+  read.
 - `seed` walks all 4096 positions a second time only to find the emitters. Writing them during the
   table build saves about 3.6 µs in the rebuild, plus the 2.0 µs of a second `byte[4096]` that then
   becomes unnecessary, at the price of changing the API of `SectionOpacity` and both propagators.

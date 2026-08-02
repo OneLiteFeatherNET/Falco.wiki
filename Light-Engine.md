@@ -751,6 +751,13 @@ nor `-Xmx` while building a real Minestom chunk world, JMH 1.37, one 16-core mac
 idle, no `results.json` committed. One fork: the `±` covers variance between iterations of one JVM,
 not between JVM launches — see [Rationale: Measurement](Rationale-Measurement).</sub>
 
+<sub>**The incremental figures predate `ec35f61`, which keeps the opacity tables of a chunk between
+passes**, and the `full` figures do not — that path keeps nothing by contract. The factors above
+therefore understate what the incremental path now buys, and the third one, a tick paying for both
+kinds, is no longer a sum of independent halves: the sky pass reuses the tables the block pass
+built.
+See [Measured Results](Measured-Results#measured).</sub>
+
 An independent earlier run of the same benchmark gave 1.96× / 6.40× / 3.95×. That is the most useful
 sentence available about any number on this page: **the ratios reproduce and the third digits do
 not.** Two runs, two JVMs, same direction, same order of magnitude, different last digit — which is

@@ -662,12 +662,29 @@ iterations of one JVM, not between JVM launches — see
 **Both measured rows are supported** — the intervals of each pair are disjoint by a wide margin, and
 the bounds column is the honest form of the factor.
 
-**The third row is not a measurement and its two assumptions should be stated.** It is the arithmetic
-sum of the two rows above it, because a dimension with sky light pays for both kinds in the same
-pass. Summing them assumes that such a pass shares no work between the two kinds — an assumption
-about the implementation, not something the benchmark checks. Its uncertainty is the sum of the two
+> **The `incremental` column predates
+> [#34](https://github.com/OneLiteFeatherNET/Falco/pull/34) and the `full` column does not.** That
+> commit keeps the opacity tables of a chunk between passes, which moved `incremental` and left
+> `full` — the recalculating path, which keeps nothing by contract — where it was. The figures above
+> are therefore still right for the run they name and no longer describe the current tree, and the
+> factors in the third column understate what the incremental path now buys. What was measured after
+> the change was measured on shared runners of two different CPU models, so it replaces none of the
+> absolute numbers here; it is recorded, with its control, under
+> [Project Status](Project-Status#resolved-in-34-the-opacity-tables-are-rebuilt-on-every-pass).
+
+**The third row is not a measurement, and one of its two assumptions has since become false.** It is
+the arithmetic sum of the two rows above it, because a dimension with sky light pays for both kinds
+in the same pass. Summing them assumes that such a pass shares no work between the two kinds — an
+assumption about the implementation, stated here rather than checked by the benchmark. **#34 made it
+false.** An opacity table describes the blocks of a section and not a kind of light, so the sky pass
+now reuses what the block pass built instead of reading every chunk again, and a sum of the two rows
+double-counts exactly that reading. The row is kept because it belongs to the run it describes; for
+the current tree it is an upper bound rather than an estimate. Its uncertainty is the sum of the two
 absolute half-widths, propagated conservatively, which is why the ratio is given as ≈ 3.7× and a
 range rather than as the 3.75× the two sums divide to.
+
+That the assumption was written down is the only reason it could be found to have expired. It is
+worth more than the number it qualified.
 
 **An independent earlier run gave 1.96× / 6.40× / 3.95×.** Direction and order of magnitude
 reproduce; the third digit does not. This is the second of the two cross-run repeats that reproduce a
