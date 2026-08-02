@@ -2,8 +2,14 @@
 
 **Question.** Replace the generic JDK exceptions in `net.onelitefeather.falco.anvil` with a
 dedicated hierarchy that has both checked and unchecked types, so that "the server never loads a
-world in a strange state". This page is the design that came out of that question; it is not a
-description of shipped behaviour, because none of it is implemented.
+world in a strange state". This page is the design that came out of that question, kept as the record
+of it.
+
+> **Implemented in [#21](https://github.com/OneLiteFeatherNET/Falco/pull/21).** The open decision was
+> made — the checked root does **not** extend `IOException` — and twelve of the fourteen bare throws
+> now carry a type and a reason. Three statements below did not survive contact with the code and are
+> corrected in place: the new package, the type count, and an architecture rule the design could not
+> know about. **Where this page and the code disagree, the code wins.**
 
 **Method.** Three agents worked on this — hierarchy semantics, a complete catalogue of every throw
 site, and the world-consistency guarantees. The language rules below were established by compiling
@@ -15,15 +21,14 @@ everything and disagreed on one point that changes the whole migration.
 rules, each with the compiler error that produces it. A proposed set of six types. Seven rules the
 implementation would have to follow.
 
-**Open.** Whether the checked root extends `IOException`. That decision is unmade and the two agents
-reached opposite conclusions; both arguments are recorded below rather than resolved. Also open, and
-newly so: whether moving `AnvilChunkException` into a new package is acceptable — see the correction
-in *What Java allows here*.
+**Open when written.** Whether the checked root extends `IOException`, and whether moving
+`AnvilChunkException` into a new package is acceptable. Both are settled now: the root does not
+extend `IOException`, and nothing moved — the package could not exist (see *Style*).
 
 **True at.** Written 2026-07-31, entered the repository at
 [`fc0aef5`](https://github.com/OneLiteFeatherNET/Falco/commit/fc0aef5). The counts and the two
-corrections below were re-checked against `falco-anvil/src` at `ca79507`. **Nothing here has been
-implemented**, so no statement on this page describes running code.
+corrections below were re-checked against `falco-anvil/src` at `ca79507`. The implementation followed
+in #21; read the quote boxes for where it departed from this page.
 
 > **Two premises of this document were imported from another codebase and do not hold for Falco.**
 > They are corrected in place below, with the source citation that replaces them. One of them
@@ -109,6 +114,18 @@ not approximate; they were also exact when the investigation ran at `fc0aef5`.
 This is a genuine trade-off between migration cost and enforcement, not a case where one side is
 wrong. It needs a decision before implementation.
 
+> **Decided against extending, in [#21](https://github.com/OneLiteFeatherNET/Falco/pull/21).** The
+> correctness argument won on one detail this section already names: one of the multi-catches is the
+> swallowing block in `saveChunk`. Under an `IOException` root the new types would keep being
+> swallowed exactly there — in the path where a silent failure costs a whole chunk — and the
+> migration would have been a compile-time rename. The 8 signatures were the price for the compiler
+> naming every site, and the compiler turned out to be blunter than the argument: `fault instanceof
+> IOException` does not even compile, the types being unrelated.
+>
+> Two counts in this section were slightly off against the code at implementation time: the
+> multi-catches are **three**, not two — `RegionFile.java:161` besides the two in `FalcoAnvilLoader`
+> — while the 40 `throws` clauses and the 14 `assertThrows(IOException.class)` were exact.
+
 ## Proposed types
 
 The variant below is the one both agents converged on apart from the inheritance question. Six types
@@ -128,6 +145,17 @@ Javadoc maintenance without a decision point.
 
 `AnvilChunkException` must be declared `non-sealed` once it implements the sealed interface — a
 compiler requirement, and correct in substance since downstream may subclass it.
+
+> **Built as designed, plus two `Reason` enums.** The six types are exactly these six. What the table
+> does not show is how a caller tells one *case* from another: not by a type per case, which both
+> agents warned against, but by a constant on the type. `RegionFormatException.Reason` has five,
+> `ChunkDataException.Reason` six. Adding a detection is an added constant rather than an added type
+> that has to be published, documented and caught.
+>
+> The sixth chunk-data reason is one this page does not list. `NbtReads` throws through a single
+> `missing()` helper rather than at its six call sites, so "a key is absent or holds the wrong tag"
+> is a distinct failure that the catalogue of fourteen throw sites had folded away. The compiler
+> surfaced it during the conversion.
 
 ## Rules the implementation has to follow
 
@@ -155,11 +183,47 @@ compiler requirement, and correct in substance since downstream may subclass it.
 
 ## Style
 
+> **The new package is impossible, and that is a language rule rather than a preference.** Without a
+> module system a `sealed` type may only permit subtypes of its own package; `javac` rejects
+> `permits b.Boom` from package `a` outright. `AnvilFault` therefore has to live beside
+> `AnvilChunkException`, and the alternative — moving `AnvilChunkException` into the new package —
+> is a binary break for a package name. Everything lives in `net.onelitefeather.falco.anvil`, next
+> to the classes that throw it. The rest of this section held: the javadoc form, and the omitted
+> `(Throwable)`-only constructor.
+
 New package `…anvil.exception` with a `package-info.java` in the exact repository form
 (`@NotNullByDefault` + package + import, four lines). Class Javadoc starting with `The {@link X} is …`
 explaining the *why*, plus `@author` / `@version` / `@since`. Constructors `(String)` and
 `(String, Throwable)`; the `(Throwable)`-only constructor is deliberately omitted for the format
 exceptions, because a format violation without a description is useless.
+
+## What the design could not know: an architecture rule forbade it
+
+`falco-archunit` did not exist when this page was written; it arrived in
+[#12](https://github.com/OneLiteFeatherNET/Falco/pull/12), a fortnight later. One of its rules,
+`ownExceptionsAreUncheckedAndCarryACause`, required **every** Falco throwable to extend
+`RuntimeException` — which forbids the checked branch this whole design rests on.
+
+Its reasoning is sound but narrower than its scope: `saveChunk` and `loadChunk` override Minestom's
+`ChunkLoader` methods and declare no `throws`, so a checked exception cannot be thrown *at that
+boundary*. That says nothing about types which never reach it — and rule 1 above exists precisely to
+keep them from reaching it. The rule was written when the project had one exception, and generalised
+an observation about `AnvilChunkException` to every `Throwable`.
+
+It was narrowed to the unchecked types, and three rules were added so the exemption does not become a
+hole. Two of them enforce what this page could only state as prose:
+
+| Rule | What it pins |
+| --- | --- |
+| `checkedFaultsStayInsideTheHierarchy` | checked is allowed only inside the format branch |
+| `exactlyOneTranslationPoint` | rule 1 of *Rules the implementation has to follow*, machine-checked |
+| `formatClassesDoNotThrowBareIoExceptions` | the four byte-reading classes cannot return to a generic throw |
+
+41 rules before, 42 after. Each was verified by deliberately breaking it — a foreign checked
+exception in `falco-light`, a second translation point in `RegionFile`, a re-added bare
+`IOException` in `NbtReads`. That last check earned its keep: the first version of the rule was green
+while two bare throws stood in the package, because `target(owner(name(...)))` does not match a
+constructor owner the way `nameMatching` does.
 
 ## References
 
