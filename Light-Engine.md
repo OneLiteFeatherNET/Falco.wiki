@@ -254,7 +254,7 @@ per block, which is [broken down below](#where-the-gain-came-from). No repeat ru
 exists. The two genuine cross-run repeats that touch the light engine are the nine-chunk
 `AreaVsPerChunkBenchmark` re-run and the earlier `IncrementalVsFullBenchmark` run, both cited at
 their own tables in [Measured Results](Measured-Results#measured); neither of them is this benchmark.
-They are two of the four the project has; the other two are repeats of the loader table, and all
+They are two of the five the project has; two of the others are repeats of the loader table, and all
 four are registered under
 [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
@@ -426,7 +426,7 @@ shows — 1.73× and 1.69× here against 1.71× and 1.68× there. These are not 
 closeness shows is a fact about the mechanism rather than about run-to-run stability. Where solid
 blocks are present the cheap opacity answers dominate what the search spends, so the source mixture
 barely touches the result. The light engine's two genuine cross-run repeats are elsewhere, and are
-two of the four the project has; all four are registered under
+two of the five the project has; all five are registered under
 [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
 
 **Mixed levels cost Falco more than they cost Minestom**, and the mechanism is in the search: it

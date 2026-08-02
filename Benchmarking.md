@@ -421,8 +421,8 @@ between launches — none of that is sampled even once, and no `±` on this page
 largest single limitation of the evidence base. Raising `@Fork` on the six classes that matter costs
 wall clock and no code.
 
-**Four cross-run repeats exist, and they are worth more than any interval here.** The register is
-[Measured Results](Measured-Results), which collects the measured tables; the four are the four-thread
+**Five cross-run repeats exist, and they are worth more than any interval here.** The register is
+[Measured Results](Measured-Results), which collects the measured tables; they are the four-thread
 read comparison at two forks and ten iterations (above), the second single-fork run of the whole
 loader table published in [Anvil Chunk Loader](Anvil-Chunk-Loader), `IncrementalVsFullBenchmark`,
 where an independent earlier run gave 1.96× / 6.40× / 3.95× against the published
@@ -678,7 +678,7 @@ fact.
 - **Absolute microseconds are not expected to agree at all.** Do not report a mismatch in them as a
   failure to reproduce; report the ratio.
 
-Ratios reproduce, third digits do not. Two of the four repeats this project has run behaved that
+Ratios reproduce, third digits do not. Two of the five repeats this project has run behaved that
 way; on the other two, both on the loader table, Falco's numbers reproduced and Minestom's did not.
 A fifth that behaves differently from any of them is worth hearing about.
 

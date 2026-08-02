@@ -563,7 +563,7 @@ times over five irrelevant parameter levels, with independent warmups each time.
 them is a direct empirical estimate of exactly the run-to-run variability at issue, and it costs one
 benchmark run and no code change to recover.
 
-Two of the four collected repeats teach the honest one-line summary of this entire evidence base:
+Two of the five collected repeats teach the honest one-line summary of this entire evidence base:
 **ratios reproduce, third digits do not.** The two loader repeats teach something sharper, which the
 project did not set out to establish and which is stronger than any factor it withdrew: **Falco's
 read time is reproducible across JVM launches and Minestom's is not.**

@@ -79,8 +79,8 @@ the nine-chunk re-run under
 and the earlier run under
 [A replayed block change against lighting the chunks again](#a-replayed-block-change-against-lighting-the-chunks-again)
 — are the most useful evidence on this page for reading the tables that way: **ratios reproduce,
-third digits do not.** Those are two of the four cross-run repeats this project has; the other two
-are on the loader table and establish an asymmetry rather than a ratio, and all four are counted under
+third digits do not.** Those are two of the five cross-run repeats this project has; the other two
+are on the loader table and establish an asymmetry rather than a ratio, and all five are counted under
 [Against the engine Minestom ships with](#against-the-engine-minestom-ships-with). Background
 load on a machine that was not idle is also a live candidate explanation for the widest error bars
 here, which are all in
@@ -364,25 +364,33 @@ general statement about either engine.
 
 <!-- TODO(maintainer): this paragraph previously ended "An independent re-run confirms direction and
      order of magnitude, not the third digit." No such re-run of LightEngineComparisonBenchmark is
-     recorded anywhere — the four repeats this project has are listed in the paragraph below, and
+     recorded anywhere — the five repeats this project has are listed in the paragraph below, and
      none of them is of this table. Either name the light re-run and publish its numbers, or leave
      the sentence out. It has been removed rather than reattributed. Light-Engine.md still carries a
      version of it ("A shorter run on a loaded machine reproduces the same ordering...") whose own
      figures were never written down; that page has to be brought level with this one. -->
 
-**No repeat run of this table exists, and this page is the register of the ones that do.** Four
-cross-run repeats exist in this project: the nine-chunk `AreaVsPerChunkBenchmark` re-run at
+**This page is the register of the cross-run repeats, and there are five.** The nine-chunk
+`AreaVsPerChunkBenchmark` re-run at
 [Lighting an area against one neighbourhood per chunk](#lighting-an-area-against-one-neighbourhood-per-chunk),
 the earlier `IncrementalVsFullBenchmark` run at
 [A replayed block change against lighting the chunks again](#a-replayed-block-change-against-lighting-the-chunks-again),
-the second single-fork run of the whole loader table, and the two-fork four-thread
+the second single-fork run of the whole loader table, the two-fork four-thread
 `RegionFileComparisonBenchmark` control — the last two both recorded in
 [Anvil Chunk Loader](Anvil-Chunk-Loader) and discussed at
-[The region file against the one Minestom ships with](#the-region-file-against-the-one-minestom-ships-with).
-**None of the four is a repeat of *this* table.** The `Before`/`After` pair above is a repeat of a
-*different* kind — the same benchmark across a code change, with Minestom as the control — which
-tests whether the change did what it claims and not whether the numbers are stable across JVM
-launches. Where another page counts these differently, this section is the one that is right.
+[The region file against the one Minestom ships with](#the-region-file-against-the-one-minestom-ships-with)
+— and, since 2026-08-02, the two-fork re-run of the 64 / 0 % cell of this table and of its `MIXED`
+counterpart, set out under
+[With sources of mixed brightness](#with-sources-of-mixed-brightness). **Only the last is a repeat of
+*this* table**, and it is a repeat of one cell of it rather than of the whole: it puts Falco at
+109.88 ± 1.47 where the row below says 109.2 ± 1.6, intervals that overlap, so the row reproduces.
+The single-fork run published beside it is the same control at weaker settings and is not counted
+separately; what it establishes is that it should not have been trusted on its own.
+
+The `Before`/`After` pair above is a repeat of a *different* kind — the same benchmark across a code
+change, with Minestom as the control — which tests whether the change did what it claims and not
+whether the numbers are stable across JVM launches. Where another page counts these differently,
+this section is the one that is right.
 
 **The occlusion axis is a benchmark parameter, not a survey of real worlds.** The lead grows with
 `occlusionPercent`: at one source it goes from 1.11× at 0 % solid to 1.58× at 30 %. The reason for
@@ -611,16 +619,16 @@ worth keeping precisely because it shows the difference is the repeated reading 
 `calculateWithNeighbours` stopped darkening its ring. That removes eight `toSections` conversions and
 eight guarded writes per call, so the comparison had to be re-run rather than assumed to carry.
 
-**That re-run is one of only four genuinely independent repeats in this whole document, and it
+**That re-run is one of only five genuinely independent repeats in this whole document, and it
 passes.** At nine chunks it gives `area` 6 456.7 ± 842.4 against `perChunk` 35 342.0 ± 4 934.9 —
 disjoint intervals, ratio 5.47× with conservative bounds 4.17×–7.17×, against the 5.37× and
 4.75×–6.08× of the row above. The two ratio intervals overlap, so the second run reproduces the
 first. **This is the evidence that answers "one fork proves nothing" directly**: a second JVM launch,
 after a code change on one side, landed on the same ratio interval. The third digit moved and the
-ratio did not — which is what **two** of the four repeats
+ratio did not — which is what **two** of the five repeats
 [counted under *Against the engine Minestom ships with*](#against-the-engine-minestom-ships-with)
 show, this one and the earlier
-`IncrementalVsFullBenchmark` run. The other two are both on the loader table, and neither reproduces
+`IncrementalVsFullBenchmark` run. Two of the others are on the loader table, and neither reproduces
 a ratio at all: Falco's side repeats on every row of both, and Minestom's does not repeat above one
 thread in either, so what those two establish is an asymmetry rather than a factor. Both are set out
 under
@@ -671,7 +679,7 @@ range rather than as the 3.75× the two sums divide to.
 
 **An independent earlier run gave 1.96× / 6.40× / 3.95×.** Direction and order of magnitude
 reproduce; the third digit does not. This is the second of the two cross-run repeats that reproduce a
-ratio — two of the four this document sets out, all of them counted under
+ratio — two of the five this document sets out, all of them counted under
 [Against the engine Minestom ships with](#against-the-engine-minestom-ships-with) — a different JVM
 launch, on the same machine, landing on the same three ratios to their first two digits. Together
 with the nine-chunk re-run above it is the whole of the project's answer to the single-fork objection
