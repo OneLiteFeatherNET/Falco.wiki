@@ -291,11 +291,16 @@ either page, so the 33 % currently rests on a number a reader cannot look up.
 <!-- TODO(maintainer): the 112.7 µs anchor and the "about a third" derived from it have no published
      source table. Publish the UNIFORM re-run at -wi 3 -i 5, or drop the derived percentage. Do not
      re-derive it against 109.2: that is a different run configuration.
-     UPDATE 2026-08-02: a control run at commit ed83cad, published in Measured Results under With
-     sources of mixed brightness, measures the pair at 107.59 ± 1.61 and 142.84 ± 5.44 — a rise of
-     32.8 % on disjoint intervals, which supports "about a third" as a statement about Falco's own
-     cost. It does not recover 112.7, and it contradicts the accompanying claim that the lead falls
-     from 1.30× to 1.06×: the lead measures 1.16× and 1.15×. -->
+     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
+     ed83cad are published in Measured Results under With sources of mixed brightness. The
+     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
+     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
+     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
+     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
+     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
+     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
+     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
+     published table 109.2. -->
 
 </details>
 

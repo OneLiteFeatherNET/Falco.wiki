@@ -429,36 +429,40 @@ javadoc recommends running `MIXED` with `-p lightSources=8,64`, which is what th
 One fork: the ± covers variance between iterations of one JVM, not between JVM launches — see
 [Rationale: Measurement](Rationale-Measurement).</sub>
 
-**A second run of the 64 / 0 % row, in both emission modes.** Re-run on 2026-08-02, the same
-configuration puts Falco at **142.84 ± 5.44** against Minestom **164.84 ± 12.46** µs/op under
-`MIXED`, and at **107.59 ± 1.61** against **124.51 ± 5.88** under `UNIFORM`. Both pairs are disjoint,
-at **1.15× faster** and **1.16× faster**, the wider relative half-width being 7.6 % and 4.7 %; the
-conservative bounds are 1.03×–1.29× and 1.09×–1.23×. This replaces nothing and no digit above has
-changed: it is a different run on a different day and at different iteration settings, and the two
-agree — 142.84 lies well inside the published 150.42 ± 32.73.
+**Two further runs of this row, and the second overturns the first.** Re-run on 2026-08-02 at one
+fork, the configuration gave Falco **107.59 ± 1.61** against Minestom **124.51 ± 5.88** under
+`UNIFORM`, and **142.84 ± 5.44** against **164.84 ± 12.46** under `MIXED` — both pairs disjoint, at
+1.16× and 1.15× faster. Repeated at **two forks** with ten measurement iterations, the `MIXED` pair
+stops ordering anything at all: Falco **155.73 ± 8.44** against Minestom **161.77 ± 1.60**, intervals
+that overlap, with conservative bounds of **0.98× to 1.11×** — a range that includes Falco being the
+slower of the two. `UNIFORM` holds: **109.88 ± 1.47** against **124.16 ± 2.61**, **1.13× faster**,
+bounds 1.09× to 1.17×.
 
-<sub>`LightEngineComparisonBenchmark.falco` / `.minestom`, one section, `emissionMix = MIXED` and
-`UNIFORM`, `lightSources = 64`, `occlusionPercent = 0`, one thread, one fork, `-Xms512m -Xmx512m`,
-3 warmup and 5 measurement iterations of 1 s, run as
-`-p emissionMix=UNIFORM,MIXED -p lightSources=64 -p occlusionPercent=0 -f 1 -wi 3 -i 5`, JMH 1.37,
-JVM 25.0.3+9-LTS, one 16-core machine at a load average of 1.66 and therefore **not idle**, commit
-`ed83cad`, `results.json` produced but not committed. One fork: the ± covers variance between
-iterations of one JVM, not between JVM launches — see
-[Rationale: Measurement](Rationale-Measurement).</sub>
+<sub>Both runs: `LightEngineComparisonBenchmark.falco` / `.minestom`, one section,
+`emissionMix = UNIFORM` and `MIXED`, `lightSources = 64`, `occlusionPercent = 0`, one thread,
+`-Xms512m -Xmx512m`, JMH 1.37, JVM 25.0.3+9-LTS, commit `ed83cad`, one 16-core machine recorded as
+**not idle** — a load average of 1.66 for the first run and 2.46 for the second. The first ran at
+one fork, 3 warmup and 5 measurement iterations of 1 s; the second at **two forks**, 5 warmup and
+10 measurement iterations of 1 s, as
+`-p emissionMix=UNIFORM,MIXED -p lightSources=64 -p occlusionPercent=0 -f 2 -wi 5 -i 10`.
+`results.json` produced for both, neither committed. Load average and commit are assurances of the
+runner: JMH records neither. **The two-fork `±` covers variance between two JVM launches**, which is
+what makes it the one to believe here — see [Rationale: Measurement](Rationale-Measurement).</sub>
 
-What this settles, and what it does not. Falco's own cost rises **32.8 %** from `UNIFORM` to `MIXED`
-on disjoint intervals, which is what the sentence withdrawn below claimed as "about a third" — that
-half reproduces, on an interval narrower than the published `MIXED` row carries, though not narrower
-than the published `UNIFORM` one and not measured at the same iteration settings as either. The
-lead, however, does not fall: 1.16× against 1.15×, where the withdrawn sentence had it falling from
-1.30× to 1.06×. **Neither of those two factors is supported by this run**, and the 1.06× could not
-have been restored in any case, having been drawn from overlapping intervals.
+**The two-fork run is the one to believe, and it says the lead does fall.** It agrees with the
+published row above, which also finds the `MIXED` pair unresolvable, and it contradicts the
+single-fork run, which appeared to resolve it at 1.15×. That is not a curiosity — it is this table's
+own thesis happening to it: at one fork the interval describes dispersion inside a single JVM and is
+narrower than the true uncertainty, so a pair can look ordered when it is not. **No factor may be
+quoted for `MIXED` at 64 sources and 0 % solid.** The direction the withdrawn sentence claimed —
+a lead that falls away as brightness mixes — survives; the 1.30× and the 1.06× do not, and 1.06×
+could not have been restored in any case, having been drawn from overlapping intervals.
 
-Where the published `MIXED` row could not order the two at all, this one can — but it is a single
-run at one fork on a machine recorded as not idle, so it settles the direction and not the third
-digit, and its lower bound of 1.03× is close enough to parity to say so. What remains unresolved is
-where 112.7 came from: this run measures the `UNIFORM` cell at 107.59, the published table at 109.2,
-and neither is 112.7.
+Falco's own cost rises **41.7 %** from `UNIFORM` to `MIXED` at two forks, on disjoint intervals, with
+bounds of 32.3 % to 51.4 %. The "about a third" of the withdrawn sentence sits at the very bottom of
+that range rather than at its centre, so it is not contradicted, but it is not the best estimate
+either. What remains unresolved is where 112.7 came from: these runs measure the `UNIFORM` cell at
+107.59 and 109.88, the published table at 109.2, and none of the three is 112.7.
 
 **The two open-sky rows resolve no difference.** At 8 sources, `[110.1, 127.9]` against
 `[117.0, 136.1]` overlap; at 64 sources, `[117.7, 183.2]` against `[159.1, 165.3]` overlap, and
@@ -486,13 +490,16 @@ was waiting for.
      came from and restore the sentence, or drop it. The dependent "about 33 %" and the "1.30× to
      1.06×" pair inherit the same status, and 1.06× is in any case a factor drawn from two
      overlapping intervals and must not be restored as one.
-     UPDATE 2026-08-02: a control run at commit ed83cad, published above this comment, settles two
-     of the three questions. The "about 33 %" reproduces: 107.59 ± 1.61 to 142.84 ± 5.44 is 32.8 %
-     on disjoint intervals. The "1.30× to 1.06×" does not: the same run puts the lead at 1.16× and
-     1.15×, so it does not fall at all. The origin of 112.7 is still unknown — the control run
-     measures that cell at 107.59 and the published table at 109.2. The sentence should therefore be
-     restored without the 1.30×/1.06× clause, or left withdrawn; it must not be restored as it
-     stood. -->
+     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
+     ed83cad are published in Measured Results under With sources of mixed brightness. The
+     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
+     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
+     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
+     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
+     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
+     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
+     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
+     published table 109.2. -->
 
 **The cross-table comparison that used to stand here has been withdrawn** because one of its two
 operands cannot be traced to a published table. What can be said from the tables as they stand: at

@@ -675,12 +675,16 @@ that run is not recorded anywhere, and the derived percentage inherits its statu
 <!-- TODO(maintainer): 112.7 µs has no source table. Confirm the run it came from, publish it, or
      drop the sentence and the "about 33 %" that depends on it. Do not substitute 109.2 — that would
      be inventing a measurement.
-     UPDATE 2026-08-02: a control run at commit ed83cad, published in Measured Results under With
-     sources of mixed brightness, measures 107.59 ± 1.61 and 142.84 ± 5.44 — 32.8 % apart on
-     disjoint intervals. That is the "about 33 %" reproduced, in a run that can be looked up. The
-     origin of 112.7 remains unknown; the accompanying "1.30× to 1.06×" is contradicted, the same
-     run measuring the lead at 1.16× and 1.15×. This control run is itself single-fork on a machine
-     recorded as not idle, so it settles the direction and not the third digit. -->
+     UPDATE 2026-08-02, revised the same day after a two-fork run: two control runs at commit
+     ed83cad are published in Measured Results under With sources of mixed brightness. The
+     single-fork one appeared to resolve the MIXED pair at 1.15x; the two-fork one, whose interval
+     covers two JVM launches, does not resolve it at all (155.73 +- 8.44 against 161.77 +- 1.60,
+     overlapping, bounds 0.98x-1.11x) and therefore agrees with the published row. No factor may be
+     quoted for this cell. The direction the withdrawn sentence claimed - a lead that falls away as
+     brightness mixes - survives; the 1.30x and the 1.06x do not. Falco's own rise measures 41.7 %
+     at two forks with bounds 32.3-51.4 %, so "about a third" sits at the bottom of the range rather
+     than at its centre. The origin of 112.7 is still unknown: the runs give 107.59 and 109.88, the
+     published table 109.2. -->
 
 **Several published figures carry no uncertainty at all, and no rule above can be applied to them.**
 The four save-stage rows, the five rows of the light stage table, the two fast-path rows, the
