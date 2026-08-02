@@ -813,7 +813,7 @@ the effect, with what has since been built marked as such:
 
 | Change | Effect | Where the figure comes from |
 | --- | --- | --- |
-| zlib level 2 instead of the platform default 6 | 1.83× faster compression, ~3 % larger files | **No run record.** See the note below |
+| zlib level 2 instead of the platform default 6 | 1.19× to 2.96× faster, for 1.64 % to 40.66 % larger files — both depend on `distinctStates` and neither is one number | [Compression level 2 against level 6](#compression-level-2-against-level-6) |
 | Linear-probing opacity table over the raw state id, no boxing | 31.33 µs → 8.07 µs, 74 040 → 8 664 bytes per call | [Where the time goes in the light path](#where-the-time-goes-in-the-light-path); allocation from `-prof gc` |
 | `LightNibbles.ofLevels` instead of 4096 calls to `set` | `collect` 0.24 µs → 0.23 µs in the stage benchmark; the rebuild had it at 9.6 → 1.2 µs for the non-uniform case | Same table; the second pair is the rebuild, not JMH |
 | One area instead of one 3×3 neighbourhood per chunk | 3.93× at 4 chunks, 6.09× at 16, level at 1 | [Lighting an area against one neighbourhood per chunk](#lighting-an-area-against-one-neighbourhood-per-chunk) |
@@ -840,13 +840,56 @@ four figures, and no `±`. `PaletteDataBenchmark` (`distinctStates` 1, 8, 64, 20
 shape and would produce them with provenance; whether these four came from those classes is not
 recorded. **Treat them as design-time micro-measurements — orders of magnitude, not factors.**</sub>
 
-<!-- TODO(maintainer): "1.83× faster compression for ~3 % more bytes" has no benchmark, no payload,
-     no comparison level stated in the sentence, no uncertainty and no run record anywhere. The
-     measurement it most likely came from is ChunkSaveComparisonBenchmark.compressFalcoLevel
-     (ChunkCompression.DEFAULT_LEVEL = 2) against .compressMinestomLevel (MINESTOM_LEVEL = 6), which
-     exists precisely to isolate the level's contribution over distinctStates 1, 16, 64, 256, 1024.
-     Either run that class and replace the figure with a table plus provenance, or relabel the cell
-     as a design-time measurement and drop the factor. Do not restate 1.83× as if it had a source. -->
+### Compression level 2 against level 6
+
+`FalcoAnvilLoader` compresses at zlib level 2 (`ChunkCompression.DEFAULT_LEVEL`) where Minestom's
+loader writes at level 6. Both methods below compress the **same** serialised chunk, so nothing but
+the level differs.
+
+| `distinctStates` | Falco, level 2 | Minestom, level 6 | | Faster by | Bounds |
+| ---: | ---: | ---: | --- | ---: | :---: |
+| 1 | 773.07 ± 59.37 | 867.91 ± 55.20 | intervals overlap | — | — |
+| 16 | 1 794.38 ± 157.69 | 2 137.33 ± 96.31 | | 1.19× | 1.05×–1.36× |
+| 64 | 2 458.78 ± 160.87 | 3 846.49 ± 188.20 | | 1.56× | 1.40×–1.76× |
+| 256 | 3 747.14 ± 150.22 | 8 579.18 ± 521.39 | | 2.29× | 2.07×–2.53× |
+| 1024 | 10 754.30 ± 659.14 | 31 788.73 ± 500.43 | | **2.96×** | 2.74×–3.20× |
+
+<sub>`ChunkSaveComparisonBenchmark.compressFalcoLevel` / `.compressMinestomLevel`, `distinctStates` as
+in the first column, one thread, **two forks**, `-Xms2g -Xmx2g`, 3 warmup and 5 measurement
+iterations of 2 s per fork as the class annotates, run as `-f 2`, JMH 1.37, JVM 25.0.3+9-LTS, one
+16-core machine at a load average of 3.99 and therefore **not idle**, commit `a09c71f`,
+`results.json` produced but not committed. Two forks: the `±` covers variance across two JVM
+launches, which is not true of most tables on this page — see
+[Rationale: Measurement](Rationale-Measurement). Every pair's wider relative half-width is under
+10 %, which is what admits two decimals.</sub>
+
+**The size cost is the other half, and it is not 3 %.** Compressed output length at a fixed level
+over fixed input is deterministic, so these need no interval and no repeat:
+
+| `distinctStates` | Level 2 | Level 6 | Level 2 costs |
+| ---: | ---: | ---: | ---: |
+| 1 | 49 741 | 49 703 | +0.08 % |
+| 16 | 102 242 | 100 593 | +1.64 % |
+| 64 | 139 700 | 133 612 | +4.56 % |
+| 256 | 213 191 | 181 179 | +17.67 % |
+| 1024 | 452 769 | 321 878 | **+40.66 %** |
+
+<sub>Byte lengths of `ChunkCompression.ZLIB.compress(serialised, level)` for the payload the
+benchmark's own `@Setup` builds, at commit `a09c71f`. Deterministic output, so no `±` applies.</sub>
+
+**Neither half of this trade is one number, and the pair "1.83× faster for about 3 % more bytes" was
+never one measurement.** The time factor runs from unresolvable at one distinct state to 2.96× at
+1024, and the size cost from 0.08 % to 40.66 % across the same sweep — they move together, so the
+cheap-looking size and the flattering factor never occur at the same parameter value. Of the three
+factors this wiki has carried, 2.4× is inside the bounds for `distinctStates = 256` and 3.1× inside
+those for 1024; both were most likely real readings that lost their parameter. **1.83× is inside no
+row's bounds** and has been dropped rather than reassigned.
+
+What the sweep does establish is the shape: level 2 costs almost nothing and buys almost nothing on
+a chunk of few distinct states, and buys a great deal at a real price once a chunk has many. Falco
+takes level 2 because a save happens on a tick and a region file is not scarce; a server that stores
+more chunks than it writes would reasonably choose otherwise, and the numbers to make that decision
+are above.
 
 **`ChunkSaveComparisonBenchmark` is published in the half that cannot settle its own claim.** The
 class tests a sharp, falsifiable structural claim — that Minestom deduplicates palette entries with

@@ -252,18 +252,18 @@ conservative than the rows above produce and their derivation is not recorded.
 That second share is the one that decided the optimisation target — it is why the loader defaults to
 zlib level 2 (`ChunkCompression.DEFAULT_LEVEL = 2`) rather than the platform default 6, and why no
 effort went into the palette, which is a small fraction of the same path. The figure usually attached
-to that choice, 1.83× faster compression for roughly 3 % more stored bytes, has **no run record**:
-the harness carries `ChunkSaveComparisonBenchmark.compressFalcoLevel` and `.compressMinestomLevel`
-for exactly this comparison, and neither of those two methods has ever been published, so no
-conditions and no uncertainty were kept for the figure. The same choice is quoted elsewhere at
-**2.4×** at 256 distinct states and **3.1×** at 1 024, with the same 3 % rider
-([Anvil Chunk Loader](Anvil-Chunk-Loader#measured-saving-a-chunk)). All three come from the same
-unrecorded design-time measurement, none of them is a result of the JMH suite, and they cannot be
-reconciled from anything committed. The direction is what carries: level 2 compresses faster than
-level 6 and stores a little more.
-<!-- TODO(maintainer): 1.83×, 2.4× and 3.1× are three factors for one decision, none with a run
-     record. One run of compressFalcoLevel / compressMinestomLevel settles it; until then either
-     figure set is a design-time note, not evidence. -->
+to that choice was long quoted three ways — 1.83× for roughly 3 % more stored bytes, **2.4×** at 256
+distinct states, **3.1×** at 1 024 — none with a run record. `ChunkSaveComparisonBenchmark` has since
+been run over all five `distinctStates` levels at two forks, and the three stop competing: **2.4× and
+3.1× both fall inside the measured bounds** for the parameter values they name (2.07×–2.53× at 256,
+2.74×–3.20× at 1 024), so they were readings that had lost their conditions rather than
+contradictions. **1.83× falls inside no row's bounds** and has been dropped.
+
+The 3 % rider does not survive in any form. The size cost is not one number either: it is 1.64 % at
+16 distinct states, 4.56 % at 64, and **40.66 % at 1 024** — and it grows in step with the time
+advantage, so the cheap size and the flattering factor never occur together. The full sweep, both
+halves, is in
+[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6).
 
 Three consequences of the split are worth stating explicitly, because each was a decision.
 

@@ -351,14 +351,13 @@ derived row, so it is not about compression alone either.
 Two cautions on the middle rows. The derived row is **not** zlib alone: `codec()` is
 `compress(serialize(encode(...)))` while `codecWithoutCompression()` is `encode(...)` and returns a
 `CompoundBinaryTag` it never serialises, so their difference contains NBT serialisation as well as
-compression. And the compression level that came out of this — Falco writes at zlib level 2 where
-Minestom writes at 6 — was recorded as **1.83× faster for about 3 % more bytes** with no benchmark
-named, no payload described, no settings and no interval. Treat that pair of figures as a design-time
-note rather than a result of this suite; `ChunkSaveComparisonBenchmark.compressFalcoLevel` and
-`.compressMinestomLevel` exist to replace it with a measured one and have never been published.
-
-<!-- TODO(maintainer): the 1.83× / 3 % pair has no run record anywhere. Either attach one from
-     ChunkSaveComparisonBenchmark.compress*Level with both intervals, or drop the factor. -->
+compression. The compression level that came out of this — Falco writes at zlib level 2 where
+Minestom writes at 6 — **has since been measured**, at two forks across all five `distinctStates`
+levels, and the result is in
+[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6). It is
+not one factor: the time advantage runs from unresolvable at one distinct state to 2.96× at 1 024,
+and the size cost from 0.08 % to 40.66 % over the same sweep. The **1.83× faster for about 3 % more
+bytes** this page used to carry lies inside no row's bounds and has been dropped.
 
 </details>
 

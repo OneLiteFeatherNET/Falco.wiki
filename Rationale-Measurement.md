@@ -2,9 +2,10 @@
 
 Falco claims factors. The light engine is said to be between 1.11× and 1.71× faster than the one
 Minestom ships with, the region file to degrade gently under concurrent readers where the built-in
-one does not, compression at level 2 to be 1.83× faster than at level 6 — the last of those a figure
-this page shows below has no run record at all. This page answers the only question that matters
-about such numbers: **why should someone who did not run them believe them?**
+one does not, and compression at level 2 to be faster than at level 6 by something between nothing
+at all and 2.96×, depending on how many distinct block states a chunk holds. This page answers the
+only question that matters about such numbers: **why should someone who did not run them believe
+them?**
 It defines what a JMH figure in this repository is, what the `±` after it does and does not cover,
 which parameter values were chosen and why, and — at greater length than the flattering parts —
 where the evidence is thin. It does not list the numbers themselves and it is not a set of
@@ -697,15 +698,16 @@ which that is true.
 
 
 **Several published figures carry no uncertainty at all, and no rule above can be applied to them.**
-The four save-stage rows, the five rows of the light stage table, the two fast-path rows, the
-"1.83× faster for about 3 % more bytes" quoted for zlib level 2, and every `ScalingBenchmark` claim
-are point estimates with unknown spread. The compression figure additionally names no benchmark: it
-is presumably `ChunkSaveComparisonBenchmark.compressMinestomLevel` at level 6 against
-`.compressFalcoLevel` at `ChunkCompression.DEFAULT_LEVEL`, but neither the payload nor the run
-configuration is recorded anywhere, so it should be read as a design-time micro-measurement rather
-than as a result of this suite. A ratio computed from two such
-numbers has no defensible precision, and where one is quoted it should be read as an order of
-magnitude. Two of them additionally need relabelling rather than hedging. The save-stage row printed
+The four save-stage rows, the five rows of the light stage table, the two fast-path rows and every
+`ScalingBenchmark` claim are point estimates with unknown spread. The compression level used to
+belong on that list and no longer does: `compressFalcoLevel` against `compressMinestomLevel` has been
+run at two forks over all five `distinctStates` values, so the figure now carries intervals, bounds
+and a provenance line, and the "1.83× for about 3 % more bytes" it replaced turned out to match no
+parameter value at all — see
+[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6). A ratio
+computed from two figures without intervals has no defensible precision, and where one is quoted it
+should be read as an order of magnitude. Two of them additionally need relabelling rather than
+hedging. The save-stage row printed
 as "zlib compression" is the difference `codec − codecWithoutCompression`, and since `codec()` is
 `compress(serialize(encode(…)))` while `codecWithoutCompression()` is `encode(…)` alone and returns a
 `CompoundBinaryTag` that is never serialised, that difference contains **NBT serialisation as well as

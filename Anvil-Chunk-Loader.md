@@ -778,27 +778,21 @@ contribution has not been subtracted. Closing this gap costs one run of `compres
 `compressMinestomLevel`, which the class already ships.
 
 The compression **level** is a configuration choice available to either loader rather than a property
-of this one, and the benchmark ships the pair of methods that would isolate it — `compressFalcoLevel`
-against `compressMinestomLevel`. Shipping them is not the same as having run them: neither has been
-run into a published figure, so the isolation is available and has not been performed.
+of this one, and the benchmark ships the pair of methods that isolate it — `compressFalcoLevel`
+against `compressMinestomLevel`. **Both have now been run**, at two forks across all five
+`distinctStates` levels; the table is in
+[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6).
 
-<!-- TODO(maintainer): the sentence below quotes 2.4× and 3.1× and "roughly 3 % in stored bytes" with
-     no run record, no error bars and no parameter values beyond distinctStates. Either attach the
-     compressFalcoLevel / compressMinestomLevel figures with their intervals, or drop the factors and
-     keep only the direction. -->
+The 2.4× at 256 distinct states and the 3.1× at 1 024 that this section carried **survive the
+measurement**: each falls inside the bounds its own parameter value produces, 2.07×–2.53× and
+2.74×–3.20×. They were readings that had lost their conditions rather than wrong readings. The
+**1.83×** quoted elsewhere with no `distinctStates` attached falls inside no row's bounds and has
+been dropped.
 
-At 256 distinct states the level-2 default of this loader is reported to compress roughly 2.4× faster
-than level 6, and 3.1× faster at 1 024, for roughly 3 % more stored bytes. No run record was kept for
-those three figures: no intervals, no iteration counts, no machine. They are the reason level 2 was
-chosen and they are not evidence for a factor.
-
-Elsewhere in this documentation the same choice is quoted at **1.83× faster**, with the same 3 %
-rider and no `distinctStates` attached to it ([Benchmarking](Benchmarking),
-[Project Status](Project-Status), [Rationale: Chunk Loading](Rationale-Chunk-Loading)). The three
-figures come from the same unrecorded design-time measurement and cannot be reconciled from anything
-committed — none of them is a result of the JMH suite, and the run of `compressFalcoLevel` and
-`compressMinestomLevel` that would settle it has not been done. Until it is, the only part of this
-that carries is the direction: level 2 compresses faster than level 6 and stores a little more.
+The "roughly 3 % more stored bytes" does not survive in any form. Level 2 costs 1.64 % more at 16
+distinct states, 4.56 % at 64 and **40.66 % at 1 024** — and that cost climbs in step with the time
+advantage, so the cheap size and the flattering factor are never the same measurement. At one
+distinct state the two levels are not separable in time at all.
 
 ### Time
 
