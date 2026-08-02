@@ -19,7 +19,7 @@ they cover are in [Project Status](Project-Status).
 
 | Module | What `check` runs beyond `test` |
 | --- | --- |
-| `falco-anvil`, `falco-light`, `falco-instance` | `jacocoTestReport`, as a finalizer of `test` |
+| `falco-anvil`, `falco-light`, `falco-instance` | `jacocoTestReport`, as a finalizer of `test`, and `checkApiCompatibility` against the last release (see [Build Setup](Build-Setup#binary-compatibility-against-the-last-release)) |
 | `falco-demo` | `jacocoTestReport`, and `javadoc` — wired in explicitly, see below |
 | `falco-benchmarks` | `compileJmhJava` — the benchmarks are compiled, never executed (see [Benchmarks and Demo](Benchmarks-and-Demo)) |
 | `falco-archunit` | `jacocoTestReport`, over a module whose only source set is `test` (see [Architecture Rules](Architecture-Rules)) |

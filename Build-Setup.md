@@ -153,3 +153,37 @@ each test JVM is a separate process and gets its heap from the `Test` task confi
 cache is off, so a task's result is never restored from a previous build's output. How to reproduce
 a test run, what the `-Werror` doclint policy enforces, and where the test heap is set are in
 [Testing and Javadoc](Testing-and-Javadoc).
+
+## Binary compatibility against the last release
+
+`checkApiCompatibility` compares the jar of each published library module against the version in
+`apiBaselineVersion` and fails the build on a binary-incompatible change. It hangs off `check`, so
+`./gradlew build` runs it. `falco-bom` is excluded: a `java-platform` has no classes to compare.
+
+```properties
+apiBaselineVersion=0.3.0
+```
+
+**This property is raised by hand after every release.** Release Please rewrites `version` through
+its `x-release-please-version` marker and knows nothing about this one. Forgetting it compares
+against an older baseline, which is stricter than intended rather than quieter — the failure mode
+errs on the safe side, but the property is the one line of this setup that a release can leave stale.
+
+Two details of the configuration exist for a reason and should survive anyone tidying it up. Both
+were found by deliberately removing a `public` method and watching the check stay green.
+
+**The baseline is resolved through a detached configuration.** Gradle substitutes an external
+dependency with a project of the same group and name from the same build, and it does so regardless
+of version — so `net.onelitefeather:falco-anvil:0.3.0` resolves to `project ':falco-anvil'`, and the
+comparison becomes the local jar against itself. Neither
+`resolutionStrategy.useGlobalDependencySubstitutionRules = false` nor an explicit
+`dependencySubstitution` rule prevents it. A detached configuration is not part of the project
+graph, which is what makes it work; a named configuration, however tidy, brings the substitution
+back.
+
+**The new side is `tasks.named<Jar>("jar").flatMap { it.archiveFile }`, not the task itself.** Handing
+japicmp the task rather than its archive produces the same silent pass.
+
+A `doFirst` guard fails the task if the baseline ever resolves into this build's own `build/libs`.
+Both mistakes above had one signature — a green check that verified nothing — and a compatibility
+gate that cannot fail is worse than none, because it reads as coverage.
