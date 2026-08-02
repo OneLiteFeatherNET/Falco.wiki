@@ -585,6 +585,29 @@ Two of the five collected repeats teach the honest one-line summary of this enti
 project did not set out to establish and which is stronger than any factor it withdrew: **Falco's
 read time is reproducible across JVM launches and Minestom's is not.**
 
+**But "ratios reproduce" is bounded by the machine, and every repeat above was run on the same one.**
+The first run of the on-demand CI workflow measured `LightEngineComparisonBenchmark` at two forks on
+a four-core AMD EPYC 7763 runner and put the `UNIFORM` 64 / 0 % pair at 131.96 ± 1.81 against
+177.48 ± 0.68 µs/op — **1.35× faster**, where the same comparison on the sixteen-core machine that
+produced the published tables gives 1.13× and 1.16×. Both are tight, both are disjoint, and they
+disagree by more than either interval admits. The ratio is not a property of the two algorithms
+alone; it is a property of the two algorithms **on a given cache hierarchy and memory system**, and
+it moves when that changes.
+
+Two consequences follow, and the second is the useful one. Nothing in this wiki may be read as
+holding on hardware other than what its provenance line names — a factor is no more portable than an
+absolute figure, only more stable when the machine is held fixed. And an interval alone cannot warn
+anybody of this: the CI figures are *narrower* than the published ones (Minestom's half-width there
+is 0.68 against 5.60) while being further from the truth about any other machine. **Precision and
+generality are separate properties, and the `±` measures only the first.**
+
+<sub>`LightEngineComparisonBenchmark`, two forks, `-p lightSources=64 -wi 5 -i 10`, JMH 1.37, JVM
+25.0.3, one 4-core `ubuntu-latest` runner (AMD EPYC 7763), load average 0.31 before the run and 1.26
+after — that reading covers the runner VM only and says nothing about the neighbours sharing its
+host, commit `0ceeece`, run on 2026-08-02, `results.json` attached to the workflow run. This is a
+single run on a shared runner and is quoted here for the comparison between machines, not as a
+figure about either implementation.</sub>
+
 **Warmup may be too short on the largest benchmarks, and nothing checks it.** Warmup is three or five
 iterations of one second. For the small library benchmarks — a 4 096-entry loop at tens of µs/op, so
 tens of thousands of invocations per second — three seconds is comfortably past C2 compilation. For
