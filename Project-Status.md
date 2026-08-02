@@ -889,14 +889,35 @@ and a fully mixed one holds 8 KB, so the figure is a property of the world rathe
   −0.9 % to +7.6 %. Absolute microseconds from these runs belong in no published table; the
   direction and the margin over the control do. Runs 30758921758 and 30758926454.</sub>
 
-  Two things this does **not** settle. Which of the two commits earned how much is open: the run
-  meant to separate them lost its footing partway through, and its own untouched control is what
-  caught it — `minestomFull` read +64.8 % on a class neither commit touches. And `propagateSky` at
-  four sections is the one place with no clear win, measuring +5.2 % and −3.7 % on two
-  configurations that disagree in direction, with branch-side errors twenty to a hundred times the
-  baseline's. Four sections is where the flat column should be weakest — the fill is a fixed cost
-  per section and the shortest sky pass has the least searching to amortise it — so if there is a
-  losing case, that is where it lives.
+  **Which of the three changes earned how much**, from a third run of the same pair of classes on
+  the first two changes alone. The first attempt at this was thrown away: it degraded partway
+  through, and the only reason that is known is that the same job measures `minestomFull`, which
+  read +64.8 % on a class no commit here touches. The re-run has `minestomFull` inside 1 % and is
+  the one quoted.
+
+  | | reordering and the skip | the flat column adds |
+  | --- | ---: | ---: |
+  | `falcoPropagate`, all six | −9.0 % … −21.5 % | −1.3 % … +1.9 % |
+  | `propagate`, all six | −16.3 % … −30.5 % | −8.2 % … −14.5 % |
+  | `propagateSky`, 16 and 24 sections | −12.1 % … −19.1 % | −13.1 % … −15.9 % |
+  | `propagateSky`, **4 sections** | −10.9 % … −13.5 % | **+11.4 % … +18.2 %** |
+
+  The first row is a control with an expected answer of zero and it delivers zero: the flat column
+  lives in `ChunkLightPropagator`, so the section propagator must not see it, and it does not.
+
+  **The last row is a real regression, not noise.** The earlier pair made it look like noise — two
+  configurations disagreeing in direction with huge error bars. On a clean run both agree, and the
+  tighter of the two reads +11.4 % at ± 7.32. It is sky-only: block light at four sections still
+  gains −9.6 % from the flat column, so it is not the fill alone but the fill together with
+  `seedSky`, which queues nearly every position of an open column and now reads the flat array where
+  a uniform transparent section used to answer from a field without touching memory.
+
+  It was kept, and the reason is arithmetic rather than tolerance: at four sections the sky pass
+  costs **+22 µs**, at twenty-four it saves **−733 µs**, and a real overworld chunk is twenty-four
+  sections. `sectionCount = 4` brackets the range, it is not a height a world has. The targeted fix
+  — leave `seedSky` reading through the sections and keep the flat array for the search — would
+  probably recover it at the price of a second code path, and is worth doing only if four-section
+  columns turn out to matter to somebody.
 
 ---
 
