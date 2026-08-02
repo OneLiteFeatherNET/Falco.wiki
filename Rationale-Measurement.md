@@ -12,9 +12,9 @@ instructions.
 
 This is one of three pages and they do not overlap. **This page is *why and how a number was
 obtained*.** [Benchmarking](Benchmarking) is *what exists and how to run it* — the catalogue, the
-command lines, the headline tables. [Project Status](Project-Status) under *Measured* is *every raw
-number*, including the ones that did not make a headline. Where a definition is needed in more than
-one place it is stated here once and linked from there.
+command lines, the headline tables. [Measured Results](Measured-Results) under *Measured* is *every
+raw number*, including the ones that did not make a headline. Where a definition is needed in more
+than one place it is stated here once and linked from there.
 
 The short version: the ratios in this repository are worth trusting where the intervals are disjoint
 and a second run agrees, the absolute microseconds are not worth trusting anywhere, two rows of the
@@ -73,7 +73,7 @@ This is not an interpretation. `Result#getScoreError` returns `statistics.getMea
 deviation. The same quantity is the `scoreError` field of `results.json`.
 
 The definition lives here and nowhere else. Every table in [Benchmarking](Benchmarking) and
-[Project Status](Project-Status) points back at this section rather than restating it.
+[Measured Results](Measured-Results) points back at this section rather than restating it.
 
 **What it bounds:** the sampling uncertainty of the mean of the iterations that were measured, on the
 assumption that those iterations are independent draws from one stationary distribution.
@@ -172,7 +172,7 @@ shared with other jobs adds a second, larger source of variance on top. A thresh
 not to fail spuriously on such a machine would be loose enough to let a real regression through.
 
 The consequence is stated rather than hidden: **there is no automated performance regression gate in
-this repository.** Every number in [Project Status](Project-Status),
+this repository.** Every number in [Measured Results](Measured-Results),
 [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine) was produced by a human
 running a benchmark by hand and pasting the result. A change that halved the speed of the light
 engine would break no build. What does break the build is a change that makes the two light engines
@@ -326,12 +326,12 @@ section. The recommended invocations in [Benchmarking](Benchmarking) skip it, wh
 scenarios per method into ten.
 
 **Thread count.** This is not a `@Param` at all, and there is no `@Threads` annotation anywhere in the
-harness. JMH takes one `-t` per run, so the four-row loader table in [Project Status](Project-Status)
-is **four separate measurement sessions**, not one. That has a consequence stated plainly below. It
-also means a plain `./gradlew jmh` measures every comparison at one thread and therefore never
-exercises the loader's central claim, which is about lock granularity —
-`RegionFileComparisonBenchmark`'s javadoc says outright that a single thread cannot show a difference
-that only exists between threads.
+harness. JMH takes one `-t` per run, so the four-row loader table in
+[Measured Results](Measured-Results) is **four separate measurement sessions**, not one. That has a
+consequence stated plainly below. It also means a plain `./gradlew jmh` measures every comparison at
+one thread and therefore never exercises the loader's central claim, which is about lock
+granularity — `RegionFileComparisonBenchmark`'s javadoc says outright that a single thread cannot
+show a difference that only exists between threads.
 
 **`sectionCount` — fifteen values from 1 to 256.** `ScalingBenchmark` is the only benchmark here that
 measures the library against itself along a curve rather than at a point, and its parameter set is
@@ -442,10 +442,10 @@ as a free variable between runs; `AreaVsPerChunkBenchmark` and `IncrementalVsFul
 two that do not.
 
 Explicit annotations only help while the published run used them, and most of the published runs did
-not. Of the seven tables in [Project Status](Project-Status) that carry JMH figures, one matches its
-annotation, two were deliberately run at more measurement iterations than the annotation asks for and
-say so, one states an iteration time the annotation contradicts, and three state no configuration at
-all. The ones that bear on a published claim are named below.
+not. Of the seven tables in [Measured Results](Measured-Results) that carry JMH figures, one matches
+its annotation, two were deliberately run at more measurement iterations than the annotation asks
+for and say so, one states an iteration time the annotation contradicts, and three state no
+configuration at all. The ones that bear on a published claim are named below.
 
 **State scope follows the resource under test.** Fourteen classes are `@State(Scope.Thread)`, because
 the measured code is single-thread confined and the state objects hold mutable buffers.
@@ -495,15 +495,17 @@ That is the treatment every other soft spot on this page is measured against.
 This is the section a reader evaluating the repository should weigh most heavily.
 
 **One machine, and it was not idle.** Every JMH figure in this repository comes from a single machine
-— 16 cores, per the note on the region-file table — that [Project Status](Project-Status) explicitly
-records as **not idle** during the runs. Whether those 16 are physical cores or eight with SMT is not
-recorded, which matters directly for the contention series. Ratios between two rows measured in the
-same session are meaningful; absolute microseconds carry a wide error and are not portable to any
-other host. Core count, frequency scaling, page cache state and the file system all move them.
+— 16 cores, per the note on the region-file table — that
+[Measured Results](Measured-Results#measurement-environment) explicitly records as **not idle**
+during the runs. Whether those 16 are physical cores or eight with SMT is not recorded, which
+matters directly for the contention series. Ratios between two rows measured in the same session are
+meaningful; absolute microseconds carry a wide error and are not portable to any other host. Core
+count, frequency scaling, page cache state and the file system all move them.
 
 The repository's own documents are not consistent about this. [Light Engine](Light-Engine) introduces
-its main comparison table with "on a quiet machine"; [Project Status](Project-Status), which is the
-working record, says the machine was not idle. **Take the conservative reading.** Nothing downstream
+its main comparison table with "on a quiet machine";
+[Measured Results](Measured-Results#measurement-environment), which records the measurement
+environment, says the machine was not idle. **Take the conservative reading.** Nothing downstream
 depends on which is true, because none of these numbers is quoted as an absolute anyway — but a
 document that asserts both is a document to read carefully. A steady background load is also a live
 candidate explanation for the widest error bars in the loader table, and it should be named as one
@@ -521,10 +523,10 @@ JMH. Neither the git commit nor the date of most runs is recorded either. This i
 is no argument for it beyond nobody having done it.
 
 One version is less pinned than it looks. `settings.gradle.kts` declares Minestom with
-`withoutVersion()` and resolves it through `mycelium-bom` 1.7.2, so the `2026.06.20-26.1.2` quoted in
-[Project Status](Project-Status) is what that BOM resolved to on the day, not a version this
-repository fixes. A BOM republication changes the Minestom side of every comparison without a single
-commit in Falco. JMH `1.37`, the plugin `0.7.3` and Adventure `5.1.1` are pinned explicitly.
+`withoutVersion()` and resolves it through `mycelium-bom` 1.7.2, so the `2026.06.20-26.1.2` recorded
+in [Contributing](Contributing#environment) is what that BOM resolved to on the day, not a version
+this repository fixes. A BOM republication changes the Minestom side of every comparison without a
+single commit in Falco. JMH `1.37`, the plugin `0.7.3` and Adventure `5.1.1` are pinned explicitly.
 
 **One fork on every benchmark that produces a headline number.** Seven of the sixteen classes run at
 `@Fork(2)`: `BitPackerBenchmark`, `PaletteDataBenchmark`, `ChunkCompressionBenchmark`,
@@ -542,7 +544,7 @@ published `±` figures are therefore **narrower than the true uncertainty**, on 
 whose conclusions matter most.
 
 **Four genuine repeats exist, and they are the answer to the objection above.** The register of them
-is [Project Status](Project-Status), which owns every measured table.
+is [Measured Results](Measured-Results), which owns every measured table.
 `IncrementalVsFullBenchmark` was run independently twice, and the incremental path came out cheaper
 by 1.96× / 6.40× / 3.95× on the earlier run against 2.07× / 5.60× / ≈ 3.7× on the published one.
 `AreaVsPerChunkBenchmark` at nine chunks put the area pass 5.37× cheaper and, on an independent
@@ -606,13 +608,13 @@ two-thread row supports one.**
 
 <sub>`RegionFileComparisonBenchmark.falcoRead` / `.minestomRead`, `distinctStates = 200`, one thread
 count per row via `-t`, one fork, 3 warmup and 5 measurement iterations of 1 s per the class
-annotation — [Project Status](Project-Status) records 2 s for this table and no `-r` override is
-recorded, so the iteration time of the published run is unrecorded — JMH 1.37, one 16-core machine
+annotation — earlier documentation of this table recorded 2 s and no `-r` override is recorded, so
+the iteration time of the published run is unrecorded — JMH 1.37, one 16-core machine
 recorded as not idle, no `results.json` committed, µs/op. One fork: the `±` covers variance between
 iterations of one JVM, not between JVM launches — see
 [What the `±` is](#the-interval-after-a-number). This table is reproduced from
-[Project Status](Project-Status#the-region-file-against-the-one-minestom-ships-with), which owns it;
-any correction is made there first.</sub>
+[Measured Results](Measured-Results#the-region-file-against-the-one-minestom-ships-with), which owns
+it; any correction is made there first.</sub>
 
 <!-- TODO(maintainer): the 2 s iteration time on this table contradicts @Warmup/@Measurement(time = 1)
      on RegionFileComparisonBenchmark. Either the run passed -r 2 and that was not recorded, or the
@@ -664,7 +666,7 @@ quoted as though it were understood.
 `UNIFORM` table was run with `-f 1 -wi 5 -i 10`; the four-scenario `MIXED` table with `-f 1 -wi 3
 -i 5`, which is the class annotation. Ten iterations against five is a materially different sample —
 `t(0.9995, 9)` is 4.78 against 8.61 — so the two tables are not directly comparable and neither their
-absolute values nor their spreads should be laid side by side. [Project Status](Project-Status)
+absolute values nor their spreads should be laid side by side. [Measured Results](Measured-Results)
 anchors its statement that mixed sources cost Falco about a third against a value of 112.7 µs at 64
 sources and 0 % solid, which does not appear in any published table; the corresponding `UNIFORM` row
 of the longer run is 109.2 ± 1.6. If the 112.7 comes from a `UNIFORM` re-run at the short settings,
@@ -720,7 +722,7 @@ That subtraction is the gap, and it costs one run.
      published. -->
 
 **A number of light-path figures are not JMH results at all.** The section *Where the time goes in the
-light path* in [Project Status](Project-Status) began as a standalone rebuild of the same call
+light path* in [Measured Results](Measured-Results) began as a standalone rebuild of the same call
 structure, run outside the project on Temurin 25, best of seven — not JMH and not the real code. The
 most important part of it has since been replaced by real measurements from
 `LightEngineStageBenchmark`, and the page marks which. The remainder still carries **ratios only**;
@@ -740,9 +742,9 @@ about 980 KB of buffers per instance" was arithmetic, and the sentence that foll
 MB of garbage per call" for the nine states `calculateWithNeighbours` builds — did not even follow
 from that, since nine times 980 KB is 8.8 MB. Both figures have since moved and been corrected in
 place; the current pair, about 100 KB per state and roughly 900 KB per call, is arithmetic in exactly
-the same way and [Project Status](Project-Status) marks it as such. It has still not been checked with
-a profiler, and one `-prof gc` run would settle it. The lesson is not that the estimate was off but
-that a derived number was carried forward through three documents without anyone re-doing the
+the same way and [Measured Results](Measured-Results) marks it as such. It has still not been checked
+with a profiler, and one `-prof gc` run would settle it. The lesson is not that the estimate was off
+but that a derived number was carried forward through three documents without anyone re-doing the
 multiplication.
 
 **`RegionFileBenchmark` is not a storage benchmark.** It runs on a warm page cache and measures
@@ -860,8 +862,8 @@ of these is hard. None has been done.
    `resolveCost = 50` as a few hundred cycles rather than as a calibrated registry lookup.
    <https://github.com/openjdk/jmh/tree/master/jmh-samples/src/main/java/org/openjdk/jmh/samples>
 7. **Minestom**, resolved through `net.onelitefeather:mycelium-bom:1.7.2` rather than pinned in this
-   repository; [Project Status](Project-Status) records the resolved version as `2026.06.20-26.1.2`.
-   The package-private types measured by the comparison benchmarks are
+   repository; [Contributing](Contributing#environment) records the resolved version as
+   `2026.06.20-26.1.2`. The package-private types measured by the comparison benchmarks are
    `net.minestom.server.instance.anvil.RegionFile`,
    `net.minestom.server.instance.light.BlockLight#buildInternalQueue` and
    `net.minestom.server.instance.light.LightCompute#compute`. Established by reading the sources.

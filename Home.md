@@ -1,10 +1,10 @@
 # Falco
 
-Welcome to the Falco wiki! Falco is a high-performance Anvil chunk loader and light engine for
-[Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that cleans up
-after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) covers what
-the project is and carries a four-step quick start; everything below is the long-form documentation
-that used to live in the repository as Markdown files.
+This page is the index of the Falco wiki. Falco is a high-performance Anvil chunk loader and light
+engine for [Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that
+cleans up after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme)
+covers what the project is and carries a four-step quick start; everything below is the long-form
+documentation that used to live in the repository as Markdown files.
 
 ## Using Falco
 
@@ -19,19 +19,23 @@ The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage) and
 all, and which never reach the engine, is settled by the table under
 [*When this is worth using*](Light-Engine#when-this-is-worth-using); and the Minestom version behind
 the `<version>` placeholder in the README's quick start is recorded in
-[Project Status](Project-Status#environment) under *Environment*.
+[Contributing](Contributing#environment) under *Environment*.
 
 ## The measured record
 
+- [Measured Results](Measured-Results) — the measurement environment and every published table with
+  its provenance: the benchmark class and methods, the parameter values and the run configuration
+  behind each row.
 - [Benchmarking](Benchmarking) — what each published table does and does not establish, how to run
   the JMH suite, and how a third party can re-perform any of it.
-- [Project Status](Project-Status) — the state of the project: test counts, environment, decisions,
-  the full measured numbers, defects found and fixed, and what is still open.
+- [Project Status](Project-Status) — the state of the project: what is in the branch and its test
+  counts, the decisions that shape the design, defects found and fixed, what is still open, and what
+  was investigated and deliberately not built.
 
-**These two pages are the measured record.** Every figure quoted anywhere else in this wiki belongs
-to a table on one of them, and where the two disagree with anything printed outside the wiki, the
-table wins. What the `±` after a number means, and what it does not bound, is defined once in
-[Rationale: Measurement](Rationale-Measurement).
+**These three pages are the measured record.** Every figure quoted anywhere else in this wiki
+belongs to a table on [Measured Results](Measured-Results), and where a table disagrees with
+anything printed outside the wiki, the table wins. What the `±` after a number means, and what it
+does not bound, is defined once in [Rationale: Measurement](Rationale-Measurement).
 
 ## Background: rationale
 
@@ -76,6 +80,9 @@ and the instance, kept because each answers a question that will be asked again:
 The rationale behind Falco's Gradle build setup — why things are structured the way they are, not
 just what the build files contain:
 
+- [Contributing](Contributing) — what a change is built, tested and released with: the versions the
+  build declares, the everyday Gradle commands, the conventions the build enforces, what a push to
+  `main` publishes, and what a pull request is checked against.
 - [Build Setup](Build-Setup) — module structure, why the root project has no sources, why `falco-bom`
   is excluded from the standard `java-library` configuration and how it gets `java-platform` instead.
 - [Versioning and Releases](Versioning-and-Releases) — the single line Release Please rewrites, and
@@ -94,7 +101,7 @@ just what the build files contain:
 
 The command lines themselves live elsewhere: [Installation](Installation#building-from-source) under
 *Building from source* carries the build invocation and the credentials it needs,
-[Project Status](Project-Status#working-on-this) under *Working on this* the everyday Gradle
+[Contributing](Contributing#working-on-this) under *Working on this* the everyday Gradle
 invocations including the benchmark jar, and
 [Testing and Javadoc](Testing-and-Javadoc#reproducing-a-test-run) under *Reproducing a test run*
 what `check` adds to `test` in each module.

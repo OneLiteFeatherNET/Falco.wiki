@@ -14,6 +14,22 @@ Minestom is read at `2026.06.20-26.1.2`, the version this repository compiles ag
 [Rationale: Chunk Loading](Rationale-Chunk-Loading); what the `±` after a mean covers is stated once,
 in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
 
+## Contents
+
+- [What the design is protecting](#what-the-design-is-protecting)
+- [Why not a `ReadWriteLock`](#why-not-a-readwritelock)
+- [Why not deferred free](#why-not-deferred-free)
+- [What the seqlock actually does](#what-the-seqlock-actually-does)
+- [Region handle lifetime: usage counting instead of a retry](#region-handle-lifetime-usage-counting-instead-of-a-retry)
+- [Refusing to serve a closed loader](#refusing-to-serve-a-closed-loader)
+- [Bounded fan-out when saving](#bounded-fan-out-when-saving)
+- [The defects: five races that would all have failed silently](#the-defects-five-races-that-would-all-have-failed-silently)
+- [A sixth defect, on Windows only, and older than the other five](#a-sixth-defect-on-windows-only-and-older-than-the-other-five)
+- [The stress tests run on platform threads, and that was not a preference](#the-stress-tests-run-on-platform-threads-and-that-was-not-a-preference)
+  — the only section with a subsection
+- [What the tests do and do not establish](#what-the-tests-do-and-do-not-establish)
+- [Sources](#sources)
+
 ## What the design is protecting
 
 The loader exists because Minestom's `AnvilLoader` reports `supportsParallelLoading() == true`
@@ -23,7 +39,7 @@ load. In `net.minestom.server.instance.anvil.RegionFile` at version `2026.06.20-
 file, is taken at the head of `readChunkData` (`:68`) and released in its `finally` block (`:90`),
 and between the two the method performs the `seek` (`:73`), the length and compression-type read
 (`:74-75`), the payload read (`:85`) **and** `TAG_READER.read(...)` at `:88`, which inflates the
-payload and parses the NBT [9]. Reading two chunks of the same region file from two threads therefore
+payload and parses the NBT [10]. Reading two chunks of the same region file from two threads therefore
 runs the inflate and the parse one after the other. That is a statement about the source, not a
 measurement.
 
@@ -37,7 +53,7 @@ NBT tree without serialisation or compression 1 356 µs, NBT serialisation and z
 ratio; the derivation and the caveats are in
 [Rationale: Chunk Loading](Rationale-Chunk-Loading#why-three-stages), which owns that table.
 
-The read side is measured against Minestom directly, in µs/op [1]:
+The read side is measured against Minestom directly, in µs/op [2]:
 
 | Threads | Falco read | Minestom read | |
 | ---: | ---: | ---: | --- |
@@ -83,7 +99,7 @@ magnitude moves by more than an order of magnitude between sessions and only the
 loss of predictability reproduce. The mechanism behind the magnitude is not established either: pure
 serialisation of the 1 060 µs one-thread read in the table above, across four threads, predicts
 roughly 4 200 µs — two orders of magnitude short of any of the contended figures, all of which come
-from other sessions. An unexplained factor derived across runs is not a result [2].
+from other sessions. An unexplained factor derived across runs is not a result [3].
 <!-- TODO(maintainer): a previous note here claimed the 1 045 µs baseline "appears in no published
      table". It does: 1 045 ± 112 is the one-thread Minestom read of the SECOND
      RegionFileComparisonBenchmark run, published in Anvil-Chunk-Loader, and 1 060 ± 55 is the first
@@ -100,15 +116,15 @@ alternative would have given it up.
 
 The reader hazard is real and has to be handled by something. `RegionFile#readRaw` takes no lock and
 reads through `FileChannel.read(ByteBuffer, long)`, which does not touch the channel position and is
-therefore safe from several threads at once [4]. But a chunk that is rewritten moves to a new sector
+therefore safe from several threads at once [5]. But a chunk that is rewritten moves to a new sector
 range and releases the one it occupied — `writeRaw` calls `SectorAllocator#free` on the previous
 location at the end of its critical section — and the allocator hands freed ranges back out
-first-fit. A reader that is still inside that range is then reading somebody else's chunk [4].
+first-fit. A reader that is still inside that range is then reading somebody else's chunk [5].
 
 The reflex is a `ReadWriteLock` per region file: readers share, writers exclude. It solves the
 hazard, and it costs exactly the thing the loader is for. The writer's critical section in
 `writeRaw` covers the sector allocation, `writeFully` of the whole payload, the move of an external
-file into place, and the two four-byte header writes [4]. Under a `ReadWriteLock`, every reader of
+file into place, and the two four-byte header writes [5]. Under a `ReadWriteLock`, every reader of
 every one of the 1024 chunks in that file waits for all of that, because the allocator is
 file-global state and any lock protecting it is necessarily file-wide. A read path that waits for a
 payload write is the read path Minestom already has; there would be no reason to have written this
@@ -117,7 +133,7 @@ one.
 A per-entry `ReadWriteLock` — 1024 of them — is the variant that deserves a sentence, because it is
 not obviously wrong. A sector range is only ever freed by an operation on the entry that owns it:
 `writeRaw` frees `previous`, the previous location of the chunk it is writing, and `delete` frees
-the location of the chunk it is deleting [4]. Locking the entry being read would therefore exclude
+the location of the chunk it is deleting [5]. Locking the entry being read would therefore exclude
 the hazard. It would also make readers delay the writer of that chunk, which is the second half of
 the property above, and it adds a lock-ordering problem against the file-wide lock the allocator
 still needs. This paragraph is an argument from the source, not a decision recorded in the working
@@ -136,7 +152,7 @@ increment and decrement a cell that every other reader also touches, which is a 
 in exactly the place the design spent its effort making read-only; the contention removed from the
 lock comes back through the counter. The second is that the region file grows: a range that cannot
 be reused at once forces the allocator to append instead, and the format has no compaction — the
-loader documents explicitly that freed sectors are reused but the file is never shrunk [2]. Neither
+loader documents explicitly that freed sectors are reused but the file is never shrunk [3]. Neither
 variant was built and benchmarked, so this is reasoning about the two mechanisms, not a measured
 comparison of them.
 
@@ -146,21 +162,21 @@ Each of the 1024 entries carries its own version counter in an `AtomicIntegerArr
 the counter on entry to its critical section and again on leaving it, both while holding the lock, so
 an odd value marks an entry that is being changed right now. A reader takes the counter, refuses an
 odd one, reads the bytes, and takes the counter again; only an unchanged even counter is accepted,
-and anything else makes it start over [4].
+and anything else makes it start over [5].
 
 Three details in that loop are the difference between a working seqlock and a plausible-looking one,
 and all three are in `RegionFile#readRaw`:
 
 - **The read is bounded.** After `OPTIMISTIC_ATTEMPTS = 4` failed attempts the reader takes the
   writers' lock and reads under it. Without that fallback a chunk rewritten in a tight loop could
-  starve a reader indefinitely. It is the only case in which a reader waits for a writer at all [4].
+  starve a reader indefinitely. It is the only case in which a reader waits for a writer at all [5].
 - **A failed read is not reported unless the version proves it was genuine.** The `catch (IOException)`
   branch rethrows only when the counter is unchanged. Bytes from a recycled range can describe any
   length and any compression scheme, so a read that raced a writer will often fail with a perfectly
   convincing error message, and reporting that error would turn a harmless race into a chunk the
-  server considers broken [4].
+  server considers broken [5].
 - **The counter is raised inside the lock on the way out**, before the range freed above can be
-  handed to another writer, so no reader can miss the change that invalidates its bytes [4].
+  handed to another writer, so no reader can miss the change that invalidates its bytes [5].
 
 The header tables themselves are `AtomicIntegerArray` rather than `int[]`, which rules out a reader
 seeing a stale zero location and turning a present chunk into a regenerated one. That is ruled out by
@@ -171,7 +187,7 @@ of its own [1].
 ## Region handle lifetime: usage counting instead of a retry
 
 The loader caches open region files and drops them again — when the last chunk it loaded from a file
-is unloaded, and when the cache exceeds `DEFAULT_OPEN_REGION_LIMIT` (64) [5]. Both events can happen
+is unloaded, and when the cache exceeds `DEFAULT_OPEN_REGION_LIMIT` (64) [6]. Both events can happen
 while another thread is inside a read or a write of that same file, and the first version of the
 code lost chunks that way: a file could be evicted between obtaining the handle and writing to it [1].
 
@@ -181,14 +197,14 @@ because it has to be repeated correctly at every call site [1]. What the code do
 users. `RegionHandle` holds a `users` count and a `retired` flag behind `synchronized`; `acquire`
 refuses to register on a retired handle, `retire` marks the handle and reports whether it may be
 closed at once, and `release` closes the file when the caller was the last user of an already-retired
-handle [5]. Dropping a handle from the cache and closing the file are therefore separate operations,
+handle [6]. Dropping a handle from the cache and closing the file are therefore separate operations,
 and the thread that leaves last performs the close. `acquireRegion` loops: if the cached handle
 refuses registration it is on its way out, so the loop opens the file anew rather than handing back
-a file that is about to be closed [5].
+a file that is about to be closed [6].
 
 The price is stated rather than hidden. The open-region limit now bounds the *cached* files exactly,
 not the open descriptors: a handle in use stays open past the limit for the duration of that single
-access [1][2]. It is a cache size, not a resource guarantee, and it is documented at the field as
+access [1][3]. It is a cache size, not a resource guarantee, and it is documented at the field as
 such.
 
 One more thing in the same method is a deliberate difference from Minestom. `AnvilLoader` opens its
@@ -196,34 +212,34 @@ region files inside `alreadyLoaded.computeIfAbsent(...)` at `instance/anvil/Anvi
 that is, it constructs a `RegionFile` — which opens the file and reads its header — inside a
 `ConcurrentHashMap` mapping function, holding that bin's lock for the whole duration; the call is
 additionally wrapped in `perRegionLoadedChunksLock` at `:177`, so the open is serialised across every
-region as well [9]. Falco opens outside the mapping function and publishes with `putIfAbsent`,
-closing the redundant handle when it loses the race [5]. This is a difference read from the source of
+region as well [10]. Falco opens outside the mapping function and publishes with `putIfAbsent`,
+closing the redundant handle when it loses the race [6]. This is a difference read from the source of
 both; neither side of it has been measured.
 
 ## Refusing to serve a closed loader
 
 `close()` on the loader runs while the server's own tasks are still in flight, because the loader
-reports parallel work as supported and Minestom therefore hands it one virtual thread per chunk [5].
+reports parallel work as supported and Minestom therefore hands it one virtual thread per chunk [6].
 The question is what a load or a save that arrives after that should do. Ignoring it is the
 comfortable answer and it is wrong in both directions: ignoring a save drops chunk data during the
 very shutdown that is supposed to persist it, and returning `null` from a load reports the chunk as
 absent, which makes `InstanceContainer` generate a replacement and overwrite the stored bytes on the
-next save [2][11]. Waiting is not available either — Minestom owns the load tasks, so there is
+next save [3][12]. Waiting is not available either — Minestom owns the load tasks, so there is
 nothing this loader could wait on [1].
 
 So it throws. `loadChunk`, `saveChunk`, `saveChunks` and the region cache all check the flag and
 raise `IllegalStateException`, which frames the situation as a lifecycle error of the caller rather
 than as a broken chunk; `saveChunk` catches it separately so a shutdown does not inflate the
-failed-chunk counter [5]. The close path is ordered so that nothing can escape it: the flag is raised
+failed-chunk counter [6]. The close path is ordered so that nothing can escape it: the flag is raised
 before the cache is emptied, and `acquireRegion` reads the flag *after* publishing its handle, so
 either the publishing thread sees the flag and retires its own handle or the loop in `close()` sees
-the handle — the file is closed in both cases and no handle can survive with nobody to close it [5].
+the handle — the file is closed in both cases and no handle can survive with nobody to close it [6].
 
 `RegionFile` makes the same refusal with a different exception type, and the difference is
 intentional. `ensureOpen` there throws `IOException`, because every caller of a region file is
 already handling IO failures; `RegionFileConcurrencyTest` asserts exactly this, requiring every
 worker that runs into the close to report an `IOException` and nothing else, since any other type
-would reach a caller that only expects an IO failure [4][6].
+would reach a caller that only expects an IO failure [5][7].
 
 ## Bounded fan-out when saving
 
@@ -231,13 +247,13 @@ would reach a caller that only expects an IO failure [4][6].
 (`instance/ChunkLoader.java:62-82`). It registers a party on a `Phaser` per chunk, starts one virtual
 thread per chunk, and in the `catch (Throwable e)` branch at `:71-73` calls
 `MinecraftServer.getExceptionManager().handleException(e)` — without `phaser.arriveAndDeregister()`
-[10]. A single `Throwable` escaping `saveChunk` therefore leaves a registered party that never
+[11]. A single `Throwable` escaping `saveChunk` therefore leaves a registered party that never
 arrives, and the `phaser.arriveAndAwaitAdvance()` at `:76` blocks the saving thread for good. That is
 read from the source at `2026.06.20-26.1.2`, not observed in a running server.
 
 Falco overrides it: chunks are grouped by region index, one task per region, and the concurrency is
 bounded by a `Semaphore` of `Math.max(Runtime.getRuntime().availableProcessors(), 2)` permits, with
-every result collected in `awaitAll` [2][5]. That bound is a judgement rather than a measured
+every result collected in `awaitAll` [3][6]. That bound is a judgement rather than a measured
 optimum; no other bound was benchmarked. The grouping removes the contention (one thread per chunk
 means every chunk of a region competes for that region's lock) and the semaphore bounds how many
 chunk snapshots and compressed byte arrays are alive at once. It also inherits nothing from the `Phaser` branch.
@@ -264,7 +280,7 @@ is in the working notes [1].
 3. **`.mcc` files were written and deleted outside the header lock.** **371 `NoSuchFileException`
    and about 60 half-read files in 54 679 reads.** The payload now goes to a staging file and is
    moved into place with `ATOMIC_MOVE` under the lock, so the bytes still leave the process outside
-   the critical section while the header entry and the file can never disagree [1][4].
+   the critical section while the header entry and the file can never disagree [1][5].
 4. **Eviction closed a channel under a running reader.** Chunk tracking starts only *after* decoding,
    so a handle could be closed mid-read: **80 of 480 loads failed with `openRegionLimit = 1`, and 15
    of 480 through the unload path**, with `ClosedChannelException` thrown from inside
@@ -276,14 +292,14 @@ is in the working notes [1].
 The reason all five mattered is that none of them announced itself. The light path clears the
 section's update flag when it writes through `Light#set`, so the server never recomputes what two
 threads corrupted; and a read failure that returns `null` makes Minestom regenerate the chunk and
-overwrite the real data on the next save [1][11]. Every one of these would have shown up as a dark
+overwrite the real data on the next save [1][12]. Every one of these would have shown up as a dark
 patch or a missing building weeks later, with nothing in the log.
 
 ## A sixth defect, on Windows only, and older than the other five
 
 The external `.mcc` file of an oversized chunk is the one place where the lock-free reads meet a
 *name* in the file system rather than a range inside the region file, and a name is not a POSIX
-concept [4]. Under POSIX, deleting a file detaches the name immediately and keeps the unnamed file
+concept [5]. Under POSIX, deleting a file detaches the name immediately and keeps the unnamed file
 alive for every open handle, so an inline writer removing a stale `.mcc` while a reader still has it
 open is not noticed by anyone. Windows leaves the name in the directory and marks the file
 delete-pending: for as long as one reader holds it open, every later open of that name and every move
@@ -293,7 +309,7 @@ put a new external file there [1].
 The fix renames the file onto a private name with `ATOMIC_MOVE` and only then deletes it, because a
 rename detaches the name immediately on both systems; what Windows can still deny briefly on its own
 — a handle being torn down, a virus scanner holding the file — is retried for a bounded time
-(`EXTERNAL_ATTEMPTS = 100` at one millisecond) [1][4]. `RegionFile#removeExternal` and
+(`EXTERNAL_ATTEMPTS = 100` at one millisecond) [1][5]. `RegionFile#removeExternal` and
 `RegionFile#placeExternal` carry that reasoning in their Javadoc.
 
 Two things about this one are worth keeping. It is **older than the other five**: it was already in
@@ -308,38 +324,38 @@ which on a platform-specific failure is the difference between reading the cause
 ## The stress tests run on platform threads, and that was not a preference
 
 The lesson is recorded in commit `fbb4121`, *"fix(test): stop the concurrency stress tests from
-hanging the pipeline"*, and in the class Javadoc of both stress-test classes [8][6][7].
+hanging the pipeline"*, and in the class Javadoc of both stress-test classes [9][7][8].
 
 Every reader in `RegionFileConcurrencyTest` keeps reading until a latch reports that the writers are
 done. That is a busy wait, and it originally ran on `Executors.newVirtualThreadPerTaskExecutor()`. A
 virtual thread that never blocks never releases its carrier, and the number of carriers defaults to
 the number of available processors — the JDK documents `jdk.virtualThreadScheduler.parallelism` as
-defaulting to the number of available processors [12]. On a two-core CI machine the spinning readers
+defaulting to the number of available processors [13]. On a two-core CI machine the spinning readers
 occupied both carriers, the writers never ran, the latch never reached zero, and the readers spun
 forever. `ExecutorService#close` then waited for tasks that could not finish, so the **test JVM hung
 instead of failing** — a pipeline ran for hours with the last line of output being the `PASSED` of
-the preceding test [8].
+the preceding test [9].
 
 It reproduces reliably under `taskset -c 0,1` and not at all on a developer machine with many cores,
 which is precisely why it survived. After the change to
 `Executors.newThreadPerTaskExecutor(Thread.ofPlatform().factory())` the same tests are green in
-twelve seconds on two cores, where they had previously not finished inside a 240-second timeout [8].
+twelve seconds on two cores, where they had previously not finished inside a 240-second timeout [9].
 
 Nothing is lost by the switch. The work in these tests is file input and output, which does not
 unmount a virtual thread from its carrier either — recorded in the working notes with reference to
-JEP 444 [1][13] — so the virtual threads were buying nothing here in the first place.
+JEP 444 [1][14] — so the virtual threads were buying nothing here in the first place.
 
 ### Why `Thread#yield` does not fix it
 
 The tempting one-line fix is a `Thread.yield()` in the spin loop. It was tried and it did not work:
 the commit records that a yielding virtual thread is rescheduled ahead of the parked writers,
-confirmed with a thread dump showing every writer parked while the readers spun [8].
+confirmed with a thread dump showing every writer parked while the readers spun [9].
 
 The general reason not to reach for it is stronger than that one observation, and it is in the
 specification rather than in a scheduler implementation. `Thread.yield` is documented as *"A hint to
 the scheduler that the current thread is willing to yield its current use of a processor. The
 scheduler is free to ignore this hint"*, followed by *"It is rarely appropriate to use this method"*
-[12]. A hint the scheduler may ignore cannot be the thing a test's liveness depends on. Yielding also
+[13]. A hint the scheduler may ignore cannot be the thing a test's liveness depends on. Yielding also
 does not do what the situation needs: it makes the yielding thread runnable again immediately and
 reshuffles the runnable set, while the threads being starved are *parked*, waiting for a signal that
 only another task can send. The precise reason the readers kept winning against the writers is a
@@ -354,7 +370,7 @@ Both classes additionally carry
 `@Timeout(value = 5, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)` as a
 second line of defence, so a future stall ends as a red test rather than an endless run. The thread
 mode is not decoration: the default mode measures the duration after the method returned, which never
-happens when it hangs [6][7][8].
+happens when it hangs [7][8][9].
 
 ## What the tests do and do not establish
 
@@ -362,12 +378,12 @@ The stress tests are worth something because they do not stop at "many threads r
 thrown", which passes on a broken implementation. Each payload in `RegionFileConcurrencyTest` is one
 byte value repeated, so any mix of two versions is a mismatch at whatever offset it occurred; the
 sector table of the finished file is read back from disk and checked for overlapping ranges; and the
-file is reopened afterwards so the header has to describe a layout that can be rebuilt [6]. The torn
+file is reopened afterwards so the header has to describe a layout that can be rebuilt [7]. The torn
 read test additionally asserts that every reader observed the old version before the writers were
 released and the final version after they finished, which is what proves it really read across the
-transition rather than only before or after it [6]. On the light side, the concurrency tests compare
+transition rather than only before or after it [7]. On the light side, the concurrency tests compare
 against a reference computed one chunk at a time, so any state leaking between threads shows as a
-drift from that reference [7].
+drift from that reference [8].
 
 What they do not establish is stated in the same spirit [1]:
 
@@ -386,39 +402,40 @@ What they do not establish is stated in the same spirit [1]:
 
 ## Sources
 
-1. [Project Status](Project-Status), the working record: measurements, established facts, the five
-   races and their failure rates, the decision table, and the open items.
-2. [Anvil Chunk Loader](Anvil-Chunk-Loader), the loader in detail, including the twenty-row comparison
+1. [Project Status](Project-Status), the working record: established facts, the five races and their
+   failure rates, the decision table, and the open items.
+2. [Measured Results](Measured-Results), the measurements.
+3. [Anvil Chunk Loader](Anvil-Chunk-Loader), the loader in detail, including the twenty-row comparison
    with `AnvilLoader` and the second region-file benchmark run, whose figures differ from the ones
    tabulated here.
-3. [Benchmarking](Benchmarking), benchmark methodology, what each benchmark measures, and what its
+4. [Benchmarking](Benchmarking), benchmark methodology, what each benchmark measures, and what its
    numbers are not; [Rationale: Measurement](Rationale-Measurement) for the meaning of `±` and the
    per-class run configurations. Sources:
    https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-benchmarks/src/jmh/java.
-4. `falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java` — `readRaw`,
+5. `falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java` — `readRaw`,
    `readEntry`, `writeRaw`, `placeExternal`, `removeExternal`, `retryWhileDenied`, and the constants
    `OPTIMISTIC_ATTEMPTS`, `EXTERNAL_ATTEMPTS`, `STAGING_SUFFIX`.
-5. `falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java` — `acquireRegion`,
+6. `falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java` — `acquireRegion`,
    `releaseRegion`, `retire`, `evictRegions`, `close`, `ensureOpen`, `saveChunks`, and the nested
    `RegionHandle`.
-6. `falco-anvil/src/test/java/net/onelitefeather/falco/anvil/RegionFileConcurrencyTest.java`,
+7. `falco-anvil/src/test/java/net/onelitefeather/falco/anvil/RegionFileConcurrencyTest.java`,
    including its class Javadoc on why the tests run on platform threads.
-7. `falco-light/src/test/java/net/onelitefeather/falco/light/LightEngineConcurrencyTest.java` and
+8. `falco-light/src/test/java/net/onelitefeather/falco/light/LightEngineConcurrencyTest.java` and
    `ChunkLightServiceConcurrencyTest.java`.
-8. Falco commit `fbb4121`, *"fix(test): stop the concurrency stress tests from hanging the pipeline"*,
+9. Falco commit `fbb4121`, *"fix(test): stop the concurrency stress tests from hanging the pipeline"*,
    whose message records the two-core reproduction, the `Thread#yield` attempt and the thread dump.
-9. Minestom, `net/minestom/server/instance/anvil/RegionFile.java`, version `2026.06.20-26.1.2`, read
-   from the published sources artifact `net.minestom:minestom:2026.06.20-26.1.2`. Project:
-   <https://github.com/Minestom/Minestom>.
-10. Minestom, `net/minestom/server/instance/ChunkLoader.java`, same version and artifact — the
+10. Minestom, `net/minestom/server/instance/anvil/RegionFile.java`, version `2026.06.20-26.1.2`, read
+    from the published sources artifact `net.minestom:minestom:2026.06.20-26.1.2`. Project:
+    <https://github.com/Minestom/Minestom>.
+11. Minestom, `net/minestom/server/instance/ChunkLoader.java`, same version and artifact — the
     `saveChunks` default with the `Phaser`.
-11. Minestom, `net/minestom/server/instance/InstanceContainer.java`, same version — the handling of a
+12. Minestom, `net/minestom/server/instance/InstanceContainer.java`, same version — the handling of a
     `null` result from `loadChunk` and of a load future completed exceptionally.
-12. *Class `Thread`*, Java SE 25 API documentation, Oracle:
+13. *Class `Thread`*, Java SE 25 API documentation, Oracle:
     <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Thread.html> — the
     wording of `yield()` and the implementation note on
     `jdk.virtualThreadScheduler.parallelism`.
-13. JEP 444: *Virtual Threads*, OpenJDK: <https://openjdk.org/jeps/444>. Cited for the statement that
+14. JEP 444: *Virtual Threads*, OpenJDK: <https://openjdk.org/jeps/444>. Cited for the statement that
     file I/O does not unmount a virtual thread from its carrier; that claim is taken from the working
     record [1], which names this JEP as its source. The JEP text was not re-read while writing this
     document.

@@ -13,6 +13,7 @@
 
 **The measured record**
 
+- [Measured Results](Measured-Results) — every measured table, with the run behind each one
 - [Benchmarking](Benchmarking)
 - [Project Status](Project-Status)
 - [Rationale: Measurement](Rationale-Measurement)
@@ -25,10 +26,6 @@
 
 **Working on the build**
 
-- [Build Setup](Build-Setup)
-- [Dependency Management](Dependency-Management)
-- [Versioning and Releases](Versioning-and-Releases)
-- [Publishing](Publishing)
-- [Testing and Javadoc](Testing-and-Javadoc)
-- [Benchmarks and Demo](Benchmarks-and-Demo)
-- [Architecture Rules](Architecture-Rules)
+- [Contributing](Contributing) — what a change is built, tested and released with
+- [Build Setup](Build-Setup) — the build wiring, and the index for the six pages behind it:
+  dependency management, versioning, publishing, testing, benchmarks and demo, architecture rules

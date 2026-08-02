@@ -13,16 +13,28 @@ it costs, and it is the strongest kind here because it cannot be dismissed as me
 **measured** claim names its benchmark, its parameters, its run configuration and its spread. A
 **judgement** is an argument from the properties of the design that nobody measured, and it says so.
 Minestom is cited by file and line at version `2026.06.20-26.1.2` [1], read from the published
-sources jar; Falco is cited by member, because these sources move [5]. That Minestom version is what
+sources jar; Falco is cited by member, because these sources move [6]. That Minestom version is what
 this repository compiles against: `settings.gradle.kts` declares `minestom` `withoutVersion()` and
 takes it from `net.onelitefeather:mycelium-bom:1.7.2`, whose `dependencyManagement` pins exactly
 `2026.06.20-26.1.2`.
 
 Every measured figure below belongs to a table in [Benchmarking](Benchmarking) or
-[Project Status](Project-Status); what the `±` after a mean does and does not cover is stated once,
-in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
+[Measured Results](Measured-Results); what the `±` after a mean does and does not cover is stated
+once, in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
 
 ---
+
+## Contents
+
+- [What the built-in loader actually does](#what-the-built-in-loader-actually-does)
+- [Where the parallelism is nominal rather than real](#where-the-parallelism-is-nominal-rather-than-real)
+- [What the measurement says, and what it does not](#what-the-measurement-says-and-what-it-does-not)
+- [Why three stages](#why-three-stages) — the stage tables, then what the three stages do not buy
+- [Why a read failure throws instead of returning `null`](#why-a-read-failure-throws-instead-of-returning-null)
+- [The format is the constraint](#the-format-is-the-constraint)
+- [Unknown blocks and biomes, and what "surviving a round trip" means here](#unknown-blocks-and-biomes-and-what-surviving-a-round-trip-means-here)
+- [Where this leaves the decision](#where-this-leaves-the-decision)
+- [Sources](#sources)
 
 ## What the built-in loader actually does
 
@@ -37,7 +49,7 @@ tag it does not itself understand in the chunk's tag handler and writes it back 
 A vanilla world saved through `AnvilLoader` keeps its `structures`, its `block_ticks` and its
 `fluid_ticks`. The same world saved through `FalcoAnvilLoader` loses all of them, because `snapshot`
 builds one fixed key set — `DataVersion`, `xPos`, `zPos`, `yPos`, `Status`, `LastUpdate`, `sections`,
-`block_entities` — and nothing outside it survives (`FalcoAnvilLoader#snapshot`) [5]. `Heightmaps` is
+`block_entities` — and nothing outside it survives (`FalcoAnvilLoader#snapshot`) [6]. `Heightmaps` is
 not in that set either, so a saved chunk carries none.
 
 So the honest starting position is that the built-in loader is more complete as a world tool, and
@@ -86,7 +98,7 @@ throughput. `supportsParallelLoading() == true` is therefore true of the dispatc
 work.
 
 The structure has a plain historical explanation rather than a careless one: Minestom's `RegionFile`
-names Hephaistos as its reference implementation in its own class javadoc (`RegionFile.java:23`) [7],
+names Hephaistos as its reference implementation in its own class javadoc (`RegionFile.java:23`) [8],
 and it uses `RandomAccessFile`, whose `seek`/`read` pair is stateful and genuinely cannot be shared
 between threads without exclusion. Once the file handle is a cursor, a lock around the read is
 forced. Everything else ended up inside it because it was already there.
@@ -107,12 +119,12 @@ The same pattern appears twice more, and neither is about the region lock:
 
 `RegionFileComparisonBenchmark` measures the two region file implementations against each other on
 the same stored bytes, through the same Adventure writer, at the same compression level, from a
-stored chunk to a parsed `CompoundBinaryTag` [6]. It lives in `net.minestom.server.instance.anvil`
+stored chunk to a parsed `CompoundBinaryTag` [7]. It lives in `net.minestom.server.instance.anvil`
 because Minestom's `RegionFile` is package-private. Each benchmark thread is handed a **different**
 chunk of the **same** region file, so no two threads contend for one location entry; the only shared
 resource is the file and whatever guards it — which is exactly the variable under test.
 
-Microseconds per operation, mean ± half-width as JMH reported it [4]. The rightmost column of the
+Microseconds per operation, mean ± half-width as JMH reported it [5]. The rightmost column of the
 read pair states what the two intervals allow to be concluded, which is not the same thing as the
 quotient of the two means:
 
@@ -180,7 +192,7 @@ one session; the contended figures of the second run and of the two-fork control
 again, and the direction is the only thing all three sessions agree on. The mechanism behind the
 magnitude — lock convoying, scheduler interaction, page-cache behaviour under a held lock — has not
 been investigated. This is the reason the numbers above are read as a loss of predictability rather
-than as a cost: nobody here can say what the cost is [5].
+than as a cost: nobody here can say what the cost is [6].
 
 ## Why three stages
 
@@ -202,7 +214,7 @@ saveChunk:  clone sections  ->  encode + write NBT + deflate  ->  write sectors
 The lock structure itself is a **structural** claim and the strongest thing in this section: it is
 verifiable by reading `FalcoAnvilLoader#saveChunk` and needs no benchmark at all. What the benchmark
 adds is how much the lock-free part weighs. `ChunkSaveStageBenchmark` measures each stage on a
-24-section chunk with 200 distinct block states [4]:
+24-section chunk with 200 distinct block states [5]:
 
 | Stage | Time | Lock held | Kind |
 | --- | ---: | --- | --- |
@@ -280,7 +292,7 @@ the entire serialisation (`AnvilLoader.java:420-519`); Falco holds the read lock
 clone every `Section` and collect the block entities (`FalcoAnvilLoader#snapshot`), and everything
 after that works on the clones. The chunk stays readable while it is being serialised. The price is
 an allocation Minestom does not make — the palette representation is a value record, so a snapshot
-allocates where Minestom mutates in place [5]. That trade is the whole point, and it is a trade.
+allocates where Minestom mutates in place [6]. That trade is the whole point, and it is a trade.
 
 **`saveChunks` is overridden.** Chunks are grouped by region index, one task per region, bounded by a
 `Semaphore` of `Math.max(Runtime.getRuntime().availableProcessors(), 2)` permits
@@ -371,7 +383,7 @@ The same reasoning drives the strict NBT layer. Every `CompoundBinaryTag` getter
 for a missing or mistyped key, so `sectionData.getCompound("block_states")` on a truncated section
 yields an empty compound and the section loads as air (`AnvilLoader.java:239`, `:242-249`). `NbtReads`
 exists so that a missing or mistyped key is an `IOException` naming the key, the expected type and
-the actual type — which converts a silent rewrite of real data into a failed load [5].
+the actual type — which converts a silent rewrite of real data into a failed load [6].
 
 ## The format is the constraint
 
@@ -427,7 +439,7 @@ Two more format details were settled the same way and are recorded here so they 
   `ChunkCompression#fromId` accepts gzip, zlib and none, and rejects anything else with an explicit
   message rather than misreading it as another scheme. A world written with
   `region-file-compression=lz4` cannot be read by this loader. That is a real limitation, taken
-  deliberately to avoid an extra dependency [5].
+  deliberately to avoid an extra dependency [6].
 
 ## Unknown blocks and biomes, and what "surviving a round trip" means here
 
@@ -460,10 +472,10 @@ does today. Two further honest limits sit next to it:
 
 - **There is no DataFixer and no `DataVersion` migration.** `MinecraftServer.DATA_VERSION` is written
   into every saved chunk, but the stored `DataVersion` of a chunk being read is never inspected. Data
-  from an older world version is interpreted with the current schema [5].
+  from an older world version is interpreted with the current schema [6].
 - **Diagnostics saturate.** `AnvilDiagnostics` tracks at most `MAX_TRACKED_NAMES = 64` distinct names
   per category, so once 64 distinct unknown block names have been seen, further distinct names are
-  substituted silently and `unknownBlockCount()` stops rising [5]. The cap exists because a heavily
+  substituted silently and `unknownBlockCount()` stops rising [6]. The cap exists because a heavily
   modded or corrupt world can contain an unbounded number of distinct names; the consequence is that
   the counter is a floor, not a total.
 
@@ -484,8 +496,8 @@ vanilla, because it drops every chunk-level tag it does not itself write.
 
 It is also opt-in by construction. Nothing switches to it: a server keeps whatever loader it uses
 until it constructs a `FalcoAnvilLoader` explicitly, or passes a `ChunkLoaderFactory` to the map
-provider of Aves [8], which is a functional interface neither library depends on the other for. Every
-public type of the package is `@ApiStatus.Experimental` [5].
+provider of Aves [9], which is a functional interface neither library depends on the other for. Every
+public type of the package is `@ApiStatus.Experimental` [6].
 
 ---
 
@@ -505,22 +517,22 @@ public type of the package is `@ApiStatus.Experimental` [5].
    chunk-level tag set (`DataVersion`, `xPos`, `zPos`, `yPos`, `Status`, `sections`,
    `block_entities`, `Heightmaps`, `structures`, `block_ticks`, `fluid_ticks`) and for the
    `palette` / `data` layout of a section.
-4. **[Project Status](Project-Status)** — the working record: benchmark results with their
-   conditions, the decision table, the defects found and fixed, and the claims that were investigated
-   and refuted.
-5. **[Anvil Chunk Loader](Anvil-Chunk-Loader)** — the loader in detail: the twenty-row comparison
+4. **[Project Status](Project-Status)** — the working record: the decision table, the defects found
+   and fixed, and the claims that were investigated and refuted.
+5. **[Measured Results](Measured-Results)** — benchmark results with their conditions.
+6. **[Anvil Chunk Loader](Anvil-Chunk-Loader)** — the loader in detail: the twenty-row comparison
    with the built-in loader, the error-handling contract, the logging schema and the explicit list of
    what the loader does not do. Falco sources referenced by member name live under
    https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/.
-6. **[Benchmarking](Benchmarking)** — benchmark methodology, what each benchmark measures, and the
+7. **[Benchmarking](Benchmarking)** — benchmark methodology, what each benchmark measures, and the
    standing caveats about what the numbers are not.
    [Rationale: Measurement](Rationale-Measurement) carries the meaning of `±` and the per-class run
    configurations. Benchmark sources:
    https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-benchmarks/src/jmh/java.
-7. **Hephaistos** — `RegionFile.kt`, named by Minestom's own `RegionFile` class javadoc
+8. **Hephaistos** — `RegionFile.kt`, named by Minestom's own `RegionFile` class javadoc
    (`RegionFile.java:23`) as its reference implementation, at
    https://github.com/Minestom/Hephaistos/blob/master/common/src/main/kotlin/org/jglrxavpok/hephaistos/mca/RegionFile.kt.
    Cited here as the attribution Minestom itself gives; the linked file was not independently
    inspected for this document.
-8. **Aves** — OneLiteFeather's utility library, https://github.com/OneLiteFeatherNET/Aves. The map
+9. **Aves** — OneLiteFeather's utility library, https://github.com/OneLiteFeatherNET/Aves. The map
    provider that can be handed a `ChunkLoaderFactory`.

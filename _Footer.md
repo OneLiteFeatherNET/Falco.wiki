@@ -1,5 +1,5 @@
-Most of the measured tables are owned by [Benchmarking](Benchmarking) and
-[Project Status](Project-Status); a page that carries one of its own says so where the table stands.
+The measured tables are collected on [Measured Results](Measured-Results), and a correction to one
+is made there first; a page that carries one of its own says so where the table stands.
 What the `±` after a JMH mean covers is stated once, in [Rationale: Measurement](Rationale-Measurement).
 
 [Wiki home](Home) ·

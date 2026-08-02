@@ -15,7 +15,7 @@ for a summary.
 > repeated anywhere else.
 
 The full, unabridged tables behind every number here — including the ones that did not make the
-highlight reel — are in [Project Status](Project-Status) under *Measured*.
+highlight reel — are in [Measured Results](Measured-Results) under *Measured*.
 
 ## Contents
 
@@ -135,8 +135,8 @@ one fork, 3 warmup and 5 measurement iterations of 1 s per the class annotation,
 16-core machine recorded as not idle, no `results.json` committed, run date and commit not recorded.
 One fork — the `±` covers variance between iterations of one JVM, not between JVM launches, see
 [Rationale: Measurement](Rationale-Measurement). This table is reproduced from
-[Project Status](Project-Status#the-region-file-against-the-one-minestom-ships-with), which owns it;
-any correction is made there first.</sub>
+[Measured Results](Measured-Results#the-region-file-against-the-one-minestom-ships-with), which owns
+it; any correction is made there first.</sub>
 
 <!-- TODO(maintainer): this table has been published with "iterations of 2 s". The class is annotated
      @Warmup(iterations = 3, time = 1) / @Measurement(iterations = 5, time = 1) and no -r appears in
@@ -187,7 +187,7 @@ and the magnitude of the collapse is still unexplained by any mechanism the proj
 investigated.
 
 **Writing: no difference is resolvable at any thread count.** All four write rows overlap (the full
-table is in [Project Status](Project-Status#measured)). The reason to expect that is structural
+table is in [Measured Results](Measured-Results#measured)). The reason to expect that is structural
 rather than statistical: both implementations take a lock to allocate sectors and update the header,
 so the part that differs between them is not on the write path.
 
@@ -220,7 +220,7 @@ recorded as not idle, no `results.json` committed, run date not recorded, measur
 launches, see [Rationale: Measurement](Rationale-Measurement). The bracketed ranges are the
 conservative ratio bounds; the point factor is retained because the tables it is quoted in elsewhere
 use it. This table is reproduced from
-[Project Status](Project-Status#against-the-engine-minestom-ships-with), which owns it; any
+[Measured Results](Measured-Results#against-the-engine-minestom-ships-with), which owns it; any
 correction is made there first.</sub>
 
 **All six pairs of intervals are disjoint, so all six rows stand as differences.** This is the
@@ -267,8 +267,8 @@ two tables are not directly comparable, JMH 1.37, one 16-core machine recorded a
 `results.json` committed, run date not recorded, `emissionMix` added in commit `0e8fbb5`. One fork —
 the `±` covers variance between iterations of one JVM, not between JVM launches, see
 [Rationale: Measurement](Rationale-Measurement). This table is reproduced from
-[Project Status](Project-Status#with-sources-of-mixed-brightness), which owns it; any correction is
-made there first.</sub>
+[Measured Results](Measured-Results#with-sources-of-mixed-brightness), which owns it; any correction
+is made there first.</sub>
 
 Sources of differing brightness make a position get queued more than once, and this is where that
 costs something. **In the two open-sky rows the difference does not resolve** — the intervals overlap
@@ -393,7 +393,7 @@ Where an idea did **not** pay off, that is written down too — see the rejected
 [Project Status](Project-Status), including the bucket queue that loses 5–7 % at equal source
 brightness.
 
-The charts are generated from the tables in [Project Status](Project-Status#measured) by
+The charts are generated from the tables in [Measured Results](Measured-Results#measured) by
 `docs/charts/generate.mjs`, which lives in the main repository next to the SVGs themselves.
 
 ## Threats to validity
@@ -411,16 +411,16 @@ largest single limitation of the evidence base. Raising `@Fork` on the six class
 wall clock and no code.
 
 **Four cross-run repeats exist, and they are worth more than any interval here.** The register is
-[Project Status](Project-Status), which owns every measured table; the four are the four-thread read
-comparison at two forks and ten iterations (above), the second single-fork run of the whole loader
-table published in [Anvil Chunk Loader](Anvil-Chunk-Loader), `IncrementalVsFullBenchmark`, where an
-independent earlier run gave 1.96× / 6.40× / 3.95× against the published 2.07× / 5.60× / ≈ 3.7×, and
-the `AreaVsPerChunkBenchmark` nine-chunk row, re-run at 5.37× against 5.47× with overlapping ratio
-bounds. Three of the four teach the same lesson and it is the honest summary of this whole page:
-**ratios reproduce, third digits do not.** The fourth teaches a sharper one. On the loader table all
-four of Falco's intervals overlap between the two runs, while Minestom's means move by up to 47× and
-its intervals widen until they constrain nothing — a finding about reproducibility rather than about
-speed, and one the project did not set out to make.
+[Measured Results](Measured-Results), which owns every measured table; the four are the four-thread
+read comparison at two forks and ten iterations (above), the second single-fork run of the whole
+loader table published in [Anvil Chunk Loader](Anvil-Chunk-Loader), `IncrementalVsFullBenchmark`,
+where an independent earlier run gave 1.96× / 6.40× / 3.95× against the published
+2.07× / 5.60× / ≈ 3.7×, and the `AreaVsPerChunkBenchmark` nine-chunk row, re-run at 5.37× against
+5.47× with overlapping ratio bounds. Three of the four teach the same lesson and it is the honest
+summary of this whole page: **ratios reproduce, third digits do not.** The fourth teaches a sharper
+one. On the loader table all four of Falco's intervals overlap between the two runs, while
+Minestom's means move by up to 47× and its intervals widen until they constrain nothing — a finding
+about reproducibility rather than about speed, and one the project did not set out to make.
 
 **Warmup is thin on the largest benchmarks. Not mitigated and not checked.** Warmup is 3 × 1 s or
 5 × 1 s. For a library benchmark running at tens of microseconds per operation that is tens of
@@ -453,8 +453,8 @@ drifting, which is the right mitigation and is stated in the source.
 
 **One machine, and it was not idle. Disclosed, not mitigated.** A 16-core machine is the only
 hardware fact recorded anywhere. No CPU model, no frequency governor, no memory configuration, no
-file system, no kernel. [Project Status](Project-Status#measured) records that the machine was **not
-idle** during the runs, which is preserved here rather than softened: background load is a live
+file system, no kernel. [Measured Results](Measured-Results#measured) records that the machine was
+**not idle** during the runs, which is preserved here rather than softened: background load is a live
 candidate explanation for the wide error bars on the contention rows.
 
 **One JVM, and it is not recorded.** The toolchain is Java 25 with `options.release = 25`, but the
@@ -467,7 +467,7 @@ set and the most GC sensitivity.
 `net.minestom:minestom` with `withoutVersion()`; the version is resolved through `mycelium-bom`
 `1.7.2`. A republication of that BOM changes the Minestom half of every comparison without a single
 commit in Falco. The version the published numbers were measured against is `2026.06.20-26.1.2`,
-recorded in [Project Status](Project-Status).
+recorded in [Contributing](Contributing#environment).
 
 **Synthetic payloads, not real worlds. Partly mitigated, and the mitigations are the interesting
 part.** `SectionStates.distinct` writes contiguous runs rather than random scatter, because a random
@@ -488,9 +488,9 @@ number. This does **not** touch the light comparison tables above, which use the
 
 **Derived rows carry the errors of both inputs, and two published ones carry none.** The
 `codec − codecWithoutCompression` row above, and the 53.9 µs figure for Minestom's search in
-[Project Status](Project-Status#measured), which is `minestomFull − minestomQueue` because Minestom's
-search consumes the queue it is handed and cannot be measured on a prepared one. Both techniques are
-legitimate; neither difference has a published uncertainty.
+[Measured Results](Measured-Results#measured), which is `minestomFull − minestomQueue` because
+Minestom's search consumes the queue it is handed and cannot be measured on a prepared one. Both
+techniques are legitimate; neither difference has a published uncertainty.
 
 **488 configurations, each with its own interval.** At that count a handful of intervals will exclude
 the true mean by chance alone. Not a serious problem here — the published claims are few and the
@@ -929,7 +929,7 @@ deprecated. It is harmless and comes from JMH itself, not from this repository.
 - The `±` figure, the fork counts and the limits of this evidence base, stated once and in full:
   [Rationale: Measurement](Rationale-Measurement).
 - The unabridged tables, including every row that did not reach this page:
-  [Project Status](Project-Status#measured).
+  [Measured Results](Measured-Results#measured).
 - What the loader and the light engine actually do with the results:
   [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine).
 - The benchmark sources are canonical for every condition on this page —

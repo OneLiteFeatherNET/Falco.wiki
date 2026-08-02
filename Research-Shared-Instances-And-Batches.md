@@ -241,7 +241,7 @@ out, both inside Falco: make `FalcoChunk` extend `LightingChunk`, or have a Falc
 light itself. This is an assessment from reading the source — it was not measured, because the branch
 only runs after a tick and the probe does not tick the instance.
 
-#### How it was actually closed: neither of the two ways above
+**How it was actually closed: neither of the two ways above**
 
 Both options this section named assume the batch has to be the one that resends. It does not, and the
 gap was closed from the chunk instead, by `FalcoLightingChunk` and `LightUpdateAware` in

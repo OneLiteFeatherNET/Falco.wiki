@@ -22,8 +22,25 @@ Minestom is read at version `2026.06.20-26.1.2`, which is what this repository c
 Starlight and Phosphor are read at the branches and tags named in the Sources list, and the citations
 to them are to a moving branch rather than to a pinned revision wherever the Sources list says
 `fabric` branch. Every measured figure below belongs to a table in [Benchmarking](Benchmarking) or
-[Project Status](Project-Status); what the `±` after a JMH mean covers is stated once, in
+[Measured Results](Measured-Results); what the `±` after a JMH mean covers is stated once, in
 [Rationale: Measurement](Rationale-Measurement), and is not restated here.
+
+## Contents
+
+- [The question that has to come first: does the code path run at
+  all?](#the-question-that-has-to-come-first-does-the-code-path-run-at-all)
+- [The reason that does not depend on a measurement](#the-reason-that-does-not-depend-on-a-measurement)
+- [The propagation model: pushing, not pulling](#the-propagation-model-pushing-not-pulling)
+- [Where the time actually went, and why that surprised
+  us](#where-the-time-actually-went-and-why-that-surprised-us)
+- [The measured comparison, including where the lead
+  shrinks](#the-measured-comparison-including-where-the-lead-shrinks)
+- [Byte-identical output, and the test that pins it](#byte-identical-output-and-the-test-that-pins-it)
+- [Claims that did not survive checking](#claims-that-did-not-survive-checking) — five subsections,
+  on Starlight, Phosphor and the literature search
+- [Things we decided not to build, and why](#things-we-decided-not-to-build-and-why)
+- [What this engine costs, stated plainly](#what-this-engine-costs-stated-plainly)
+- [Sources](#sources)
 
 ## The question that has to come first: does the code path run at all?
 
@@ -38,11 +55,11 @@ with `SkyLight` identical at `:64-69` and `:58-60`. `LightingChunk` recomputes a
 that flag is true — `if (section.blockLight().requiresUpdate())` at `instance/LightingChunk.java:293`
 and the sky equivalent at `:300`, with the same guard again at `:527-528` — so a pre-lit chunk is
 never relit. This was read in Minestom `2026.06.20-26.1.2` and separately confirmed with probe code
-that observed `requiresUpdate` flip from `true` to `false` across a `set(2048)` call [13]. The
+that observed `requiresUpdate` flip from `true` to `false` across a `set(2048)` call [14]. The
 structural half of that is checkable in a minute; the
 consequence is that against a breakdown of the cost of loading one chunk — NBT parse 62 %, inflate
 28 %, palette 4.5 % of the whole load, the remainder unattributed — the light engine is 0 % of
-loading a pre-lit world. That breakdown is from the original investigation [13] and from no benchmark
+loading a pre-lit world. That breakdown is from the original investigation [14] and from no benchmark
 in `falco-benchmarks`: it carries no `±`, and its base is one chunk load on whatever machine that
 investigation used. The 0 % does not rest on it. It follows from the flag.
 
@@ -50,7 +67,7 @@ That leaves two workloads where light is actually computed. Both were measured i
 investigation and **not** by any benchmark in `falco-benchmarks`, so they carry no `±` and no run
 configuration and should be read as magnitudes: relighting a generated chunk that carries no stored
 light, at 2.2 ms per chunk or about 92 µs per section, and a runtime block placement, at 0.586 ms per
-placed torch [13]. If neither of those is in your server's profile, the correct decision is to not use
+placed torch [14]. If neither of those is in your server's profile, the correct decision is to not use
 this package, and [Light Engine](Light-Engine) says so in its first table.
 
 Stating this first is deliberate. Every performance figure below is real, and none of it matters if
@@ -160,10 +177,10 @@ argued from the code.
 A design detail that is not a preference. Of 1168 block types surveyed in the original
 investigation, 364 are uniformly opaque, 644 uniformly transparent and **160 are directional** —
 slabs, stairs, snow, farmland, dirt paths, lecterns, daylight detectors, stonecutters — which is
-13.70 % [13]. Those four counts are a survey from that investigation, taken against the registry of
+13.70 % [14]. Those four counts are a survey from that investigation, taken against the registry of
 whatever Minestom version it ran on, which it does not record; they are not re-derived here and the
 share should be read as "one block type in seven" rather than to four figures. A first draft using a
-single per-block flag produced 472 wrong cells out of 4096 [13].
+single per-block flag produced 472 wrong cells out of 4096 [14].
 `SectionOpacity` therefore stores a six-bit mask per block, and only the face light *enters* is
 tested. Testing the face it leaves as well would keep every emitting block that is opaque in its own
 right dark, and glowstone is exactly that; the comment on that branch in `LightPropagator#propagate`
@@ -177,7 +194,7 @@ the benchmark that showed it wrong is the most useful thing built on the light s
 
 `LightEngineStageBenchmark` splits both engines into stages and measures them inside the project, in
 `net.minestom.server.instance.light` because the built-in methods are package-private. For one light
-source in an open section, in microseconds [10][11]:
+source in an open section, in microseconds [11][12]:
 
 | Stage | Before `69381af` | After | |
 | --- | ---: | ---: | --- |
@@ -215,7 +232,7 @@ preparation. Second, the preparation was a single allocation: the lambda handed 
 captured the `BlockLightSource`, so a fresh instance was created per block, and escape analysis did
 not remove it because `computeIfAbsent` is too large to inline — roughly 4096 objects per section.
 Replacing the map with a linear-probing table over the raw state id, packing occlusion and emission
-together into a short, took the allocation of one call from 74 040 to 8 664 bytes [10]. **That
+together into a short, took the allocation of one call from 74 040 to 8 664 bytes [11]. **That
 allocation pair is the most robust number on this page**: `-prof gc` allocation counts are
 essentially deterministic, so unlike every timing here they are immune to the fork count, to the JIT
 and to what else the machine was doing.
@@ -231,9 +248,9 @@ the search times before and after — 33.85 and 31.41 — say so.
 finished 2048-byte array, with `MinecraftServer.init()` up so that both sides pay the real registry.
 Neither side skips its preparation: the built-in path builds its seed queue through
 `BlockLight.buildInternalQueue`, and the Falco path builds its opacity table through the real block
-registry rather than a stand-in [12].
+registry rather than a stand-in [13].
 
-µs/op, lower is better [10][11]. The last column gives the conservative bounds on the ratio,
+µs/op, lower is better [11][12]. The last column gives the conservative bounds on the ratio,
 `(b − eb) / (a + ea)` to `(b + eb) / (a − ea)`, because a ratio can be no more precise than the two
 intervals it is built from:
 
@@ -279,7 +296,7 @@ facts about the harness, not results from it.
 The table above places glowstone everywhere, so every source starts at level 15. Real interiors are
 not like that. `emissionMix=MIXED`, added in `0e8fbb5`, keeps the positions and the seed identical
 and cycles the sources through glowstone 15, lantern 15, torch 14, redstone torch 7 and magma
-block 3, so the levels are the only thing that changes. µs/op [10][11]:
+block 3, so the levels are the only thing that changes. µs/op [11][12]:
 
 | Sources | Solid | Falco | Minestom | Falco is | Ratio bounds |
 | ---: | ---: | ---: | ---: | --- | --- |
@@ -306,7 +323,7 @@ side — ±32.73 on a mean of 150.42 is 22 % — which is itself informative: wi
 own cost becomes less predictable, not just higher.
 
 The size of the regression at 64 sources in an open section is quoted in
-[Project Status](Project-Status) as a rise from 112.7 to 150.4 µs, about 33 %. The value 112.7
+[Measured Results](Measured-Results) as a rise from 112.7 to 150.4 µs, about 33 %. The value 112.7
 appears in no published table — the UNIFORM 64 / 0 % row above is 109.2 ± 1.6 — so both that figure
 and the percentage derived from it are untraceable and are repeated here only so nobody re-derives
 them by accident.
@@ -344,7 +361,7 @@ across two artifacts. It runs with `./gradlew test` like any other test. The tes
 every scenario holding at least one source produced light, because two dark sections would agree no
 matter what either engine did. `LightEngineComparisonBenchmark` repeats the same 2048-byte comparison
 in its `@Setup` and aborts the trial on a disagreement, so a faster number cannot come from computing
-something else [12].
+something else [13].
 
 **The part worth remembering is not that the identity holds.** It is that until `69381af` it was
 asserted in three documents and verified by nothing. It rested on a comparison run once by hand;
@@ -416,7 +433,7 @@ None of this makes Starlight a bad piece of work; it is an excellent one, and th
 propagation it popularised is the design Falco uses. It does mean that a 37× figure carried forward
 to a 26.x-era server, or to a comparison with Minestom, is being quoted a decade out of context.
 
-Two smaller corrections in the same family, from the original investigation [13]: **Starlight does
+Two smaller corrections in the same family, from the original investigation [14]: **Starlight does
 not use a bucket queue.** Its own document states the queue is a plain FIFO, and adds that it is
 *vanilla* that has ordered queues by light level, backed by a `LongLinkedOpenHashSet` [1]. The
 assumption that a priority queue was the trick to import was simply false. And Minestom's own
@@ -469,7 +486,7 @@ nothing", not as proof that nothing exists.
 
 | Subject | Basis | Verdict |
 | --- | --- | --- |
-| A custom `net.minestom.server.instance.light.Light` implementation | source | **Not built.** It compiles and works — a prototype carried a marker byte `0xCD` all the way into the `LightData` record sent to the client [13] — but `Section.clone()` at `instance/Section.java:26-33` calls `Light.sky()` / `Light.block()` outright, so a foreign implementation is silently replaced on copy, and the calculation methods it would have to implement carry `@ApiStatus.Internal` (`instance/light/Light.java:37`, `:43`) while `set` at `:35` does not — with the qualification recorded further up, that both implementations annotate their own override of `set`. Handing results in through `Light#set` avoids the `Section.clone()` problem outright and leaves only the weaker of the two annotation signals to rely on. |
+| A custom `net.minestom.server.instance.light.Light` implementation | source | **Not built.** It compiles and works — a prototype carried a marker byte `0xCD` all the way into the `LightData` record sent to the client [14] — but `Section.clone()` at `instance/Section.java:26-33` calls `Light.sky()` / `Light.block()` outright, so a foreign implementation is silently replaced on copy, and the calculation methods it would have to implement carry `@ApiStatus.Internal` (`instance/light/Light.java:37`, `:43`) while `set` at `:35` does not — with the qualification recorded further up, that both implementations annotate their own override of `set`. Handing results in through `Light#set` avoids the `Section.clone()` problem outright and leaves only the weaker of the two annotation signals to rely on. |
 | A bucket queue (Dial) | measured, but not by this harness | **Not built, and no longer undecided for lack of evidence.** The prior investigation put it at 5–7 % *slower* at equal source brightness and 32–36 % faster at mixed brightness [10]; those figures come from that investigation and not from any benchmark in `falco-benchmarks`, so they carry no conditions and no uncertainty here. Since `0e8fbb5` the harness does produce the mixed case, and it shows the regression the investigation predicted. The prerequisite for deciding is met; the change is still not made, and making it would need its own measurement. |
 | Parallelising the BFS within one chunk | judgement, from measured magnitudes | **Not built.** The work is 50–150 µs, which is the range the tables above sit in. Handing that to another thread is argued to cost more than it saves; nobody built the threaded version to check, so the cost of handing it over is asserted and not measured. Minestom parallelises across chunks in `LightingChunk`'s static `Executors.newWorkStealingPool()` (`instance/LightingChunk.java:38`), which is the right granularity, and we do not compete with it. |
 | Vector API (JEP 508) | scope | **Ruled out by packaging, not by performance — no vectorised version was written or measured.** Tenth incubator round: `javac` refuses without `--add-modules jdk.incubator.vector`, the runtime then prints an unsuppressable warning, and the JAR specification has no attribute to carry the flag, so every consumer of the library would have to set a JVM flag [10]. |
@@ -507,11 +524,11 @@ Four limits, so that the trade is visible:
   3.81×–4.06× (4 chunks), 4.75×–6.08× (9) and 5.52×–6.76× (16) in the area's favour. A second,
   independent run at nine chunks gave 4.17×–7.17×, which overlaps the first — one of only two
   repeated-run checks this project has, and it passes. The full table is in
-  [Project Status](Project-Status) under *Measured*. Two calls with different trade-offs, not an old
-  one and its replacement.
+  [Measured Results](Measured-Results) under *Lighting an area against one neighbourhood per
+  chunk*. Two calls with different trade-offs, not an old one and its replacement.
 - **Sky light does not scale linearly.** Cost per section rises from 84 µs to 104 µs past roughly 64
   sections in `ScalingBenchmark`, and a least-squares fit over the vanilla range understates the cost
-  at 256 sections by 19.5 %, where the same method lands within 1.8 % for block light [10]. Read the
+  at 256 sections by 19.5 %, where the same method lands within 1.8 % for block light [11]. Read the
   direction, not the digits: `ScalingBenchmark` measures **3** iterations rather than the 5 of every
   other class, no table of its fifteen `sectionCount` points is published, no residuals of the fit
   are, and the fit is extrapolated ten times beyond its support — so "about 20 %" is as much as the
@@ -555,11 +572,12 @@ over *when* light is computed that follows from computing it outside the chunk.
    9a. Archived and adapted rendering of the same series, which does resolve:
    <https://notverymoe.github.io/md-gamedev-gems/voxel/lighting/soa/index.html>
 10. *Status — Anvil chunk loader and light engine*, this repository, [Project Status](Project-Status).
-11. *Light engine*, this repository, [Light Engine](Light-Engine).
-12. *Benchmarks*, this repository, [Benchmarking](Benchmarking).
-13. *Research: a faster, lower-memory light engine*, this repository,
+11. *Measured results*, this repository, [Measured Results](Measured-Results).
+12. *Light engine*, this repository, [Light Engine](Light-Engine).
+13. *Benchmarks*, this repository, [Benchmarking](Benchmarking).
+14. *Research: a faster, lower-memory light engine*, this repository,
     [Research: Light Engine](Research-Light-Engine).
-14. Falco sources read directly for this document:
+15. Falco sources read directly for this document:
     `falco-light/src/main/java/net/onelitefeather/falco/light/LightPropagator.java`,
     `SectionOpacity.java`, `ChunkLightService.java`, and
     `falco-light/src/test/java/net/onelitefeather/falco/light/LightEngineEquivalenceTest.java`.

@@ -42,9 +42,9 @@ rejection argued from a mechanism is a good reason and a weak measurement, and i
 first rather than dressed as the second.
 
 **No rationale page is where a number is first established.** Every measured figure quoted here
-belongs to a table in [Benchmarking](Benchmarking) or [Project Status](Project-Status) and is quoted
-with its conditions or with a link to them. The single authoritative statement of what the `±` after
-a JMH mean means lives in [Rationale: Measurement](Rationale-Measurement) and is linked from
+belongs to a table in [Benchmarking](Benchmarking) or [Measured Results](Measured-Results) and is
+quoted with its conditions or with a link to them. The single authoritative statement of what the `±`
+after a JMH mean means lives in [Rationale: Measurement](Rationale-Measurement) and is linked from
 wherever it is needed rather than restated. Every table drawn from a one-fork benchmark carries that
 limit in its own provenance line rather than in a page footer, because a disclaimer is worth
 something only where the number is.
@@ -109,7 +109,8 @@ provenance line directly beneath it — class and methods, parameter values, thr
 warmup and measurement iterations, JMH version, machine, commit or the absence of a run record, and
 the one-fork clause — because that is the only place a provenance line does any work.
 
-The measured tables themselves live in [Benchmarking](Benchmarking), which also says how to re-run
-them, and in [Project Status](Project-Status), which is the working record of what was measured,
-what was investigated and refuted, and what is still open. Each of the five pages lists its own
-sources at the bottom; this page has none of its own because it makes no claim of its own.
+The measured tables themselves live in [Measured Results](Measured-Results), which owns every one of
+them, and in [Benchmarking](Benchmarking), which also says how to re-run them; the working record of
+what was measured, what was investigated and refuted, and what is still open is
+[Project Status](Project-Status). Each of the five pages lists its own sources at the bottom; this
+page has none of its own because it makes no claim of its own.

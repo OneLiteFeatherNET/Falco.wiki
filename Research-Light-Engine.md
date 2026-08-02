@@ -165,7 +165,7 @@ why the shipped comparison has evidence this page does not.
 
 **Nothing on this page is that evidence.** The published light-engine figures come from JMH classes
 with stated parameters, iteration counts and intervals, and they are on
-[Benchmarking](Benchmarking) and [Project Status](Project-Status). The 5.8× and 3.1× here are a
+[Benchmarking](Benchmarking) and [Measured Results](Measured-Results). The 5.8× and 3.1× here are a
 prototype that was never merged, measured by a probe that was never committed. The two sets of
 numbers are not comparable and neither supports the other.
 

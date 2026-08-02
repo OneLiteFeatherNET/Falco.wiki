@@ -253,7 +253,7 @@ not the algorithm but the table it works from: building `SectionOpacity` allocat
 per block, which is [broken down below](#where-the-gain-came-from). No repeat run of this table
 exists. The two genuine cross-run repeats this project has are the nine-chunk `AreaVsPerChunkBenchmark`
 re-run and the earlier `IncrementalVsFullBenchmark` run, both cited at their own tables in
-[Project Status](Project-Status#measured); neither of them is this benchmark.
+[Measured Results](Measured-Results#measured); neither of them is this benchmark.
 
 <!-- TODO(maintainer): if a shorter confirmation run of LightEngineComparisonBenchmark was in fact
      performed, publish its figures; until then no repeat of this table may be claimed. -->
@@ -423,7 +423,7 @@ shows — 1.73× and 1.69× here against 1.71× and 1.68× there. These are not 
 closeness shows is a fact about the mechanism rather than about run-to-run stability. Where solid
 blocks are present the cheap opacity answers dominate what the search spends, so the source mixture
 barely touches the result. The project's two genuine cross-run repeats are elsewhere — see
-[Project Status](Project-Status#measured).
+[Measured Results](Measured-Results#measured).
 
 **Mixed levels cost Falco more than they cost Minestom**, and the mechanism is in the search: it
 assumes the queued positions are ordered by level, which is true only while every source starts at
@@ -437,7 +437,7 @@ percentage is quoted for it here.
      same run, the Falco time at 64 sources in an open section rises by about a third, and the margin
      over Minestom falls from roughly 1.3× to the 1.06× above". Neither figure is traceable: the two
      tables come from different runs (-wi 5 -i 10 against -wi 3 -i 5), and the published UNIFORM
-     64 / 0 % margin is 1.16×, not 1.3×. Project-Status carries the same problem with a 112.7 µs
+     64 / 0 % margin is 1.16×, not 1.3×. Measured-Results carries the same problem with a 112.7 µs
      value that appears in no table. Confirm which run produced the 1.3× and the 112.7, or drop both
      sentences. -->
 
@@ -720,15 +720,15 @@ nothing of theirs is discarded: their own blocks did not move, and what arrives 
 derived again by every pass anyway. A change that cannot be placed — a chunk that was generated,
 loaded, or written past `setBlock` — is reported as being of unknown extent, and that chunk is
 searched again. What this is worth is measured by `IncrementalVsFullBenchmark` and the full table is
-in [Project Status](Project-Status) under *Measured*: replaying one changed block against relighting
-the 3×3 from block states is **2.07× cheaper on block light** (incremental 7 747 ± 402 against full
-16 028 ± 778 µs/op, conservative bounds 1.87× to 2.29×) and **5.60× cheaper on sky light**
-(incremental 7 065 ± 438 against full 39 585 ± 1 512 µs/op, bounds 5.07× to 6.20×). Both pairs of
-intervals are disjoint, so both are established for that run. The third figure often quoted alongside them — a tick that pays for both kinds — is **derived**:
-it is the sum of the two rows above, not a measurement of its own, and summing assumes such a tick
-shares no work between the two kinds, which is an assumption about the implementation rather than a
-measured fact. Propagating the errors gives 55 613 ± 2 290 against 14 812 ± 840, so about **3.7×**,
-bounds 3.41× to 4.14×.
+in [Measured Results](Measured-Results) under *Measured*: replaying one changed block against
+relighting the 3×3 from block states is **2.07× cheaper on block light** (incremental 7 747 ± 402
+against full 16 028 ± 778 µs/op, conservative bounds 1.87× to 2.29×) and **5.60× cheaper on sky
+light** (incremental 7 065 ± 438 against full 39 585 ± 1 512 µs/op, bounds 5.07× to 6.20×). Both
+pairs of intervals are disjoint, so both are established for that run. The third figure often quoted
+alongside them — a tick that pays for both kinds — is **derived**: it is the sum of the two rows
+above, not a measurement of its own, and summing assumes such a tick shares no work between the two
+kinds, which is an assumption about the implementation rather than a measured fact. Propagating the
+errors gives 55 613 ± 2 290 against 14 812 ± 840, so about **3.7×**, bounds 3.41× to 4.14×.
 
 <sub>`IncrementalVsFullBenchmark.full` / `.incremental`, `sky = false` and `sky = true`, one thread,
 one fork, 5 warmup and 10 measurement iterations — an override of the class annotation, which

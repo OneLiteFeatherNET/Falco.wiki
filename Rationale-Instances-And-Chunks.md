@@ -23,6 +23,18 @@ compiles against [1]. That version is not pinned here directly: `settings.gradle
 `minestom` `withoutVersion()` and takes it from `net.onelitefeather:mycelium-bom:1.7.2`, whose
 `dependencyManagement` pins exactly that string.
 
+## Contents
+
+- [The question that was asked, and the answer that came back](#the-question-that-was-asked-and-the-answer-that-came-back)
+- [What the platform permits](#what-the-platform-permits)
+- [The four places where a foreign instance quietly behaves differently](#the-four-places-where-a-foreign-instance-quietly-behaves-differently)
+- [Why a `FalcoChunk` had to come along](#why-a-falcochunk-had-to-come-along)
+- [No speed gain is claimed](#no-speed-gain-is-claimed)
+- [What this module deliberately does not attempt](#what-this-module-deliberately-does-not-attempt)
+- [World generation, which the first version refused and this one does not](#world-generation-which-the-first-version-refused-and-this-one-does-not)
+- [When to keep using `InstanceContainer`](#when-to-keep-using-instancecontainer)
+- [Sources](#sources)
+
 ## The question that was asked, and the answer that came back
 
 The request that started this was: build an `InstanceContainer` that is *1:1 compatible* with

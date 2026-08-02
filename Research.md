@@ -30,8 +30,8 @@ They are not evidence of the same kind as a benchmark table, and no page in this
 one as if it were.
 
 That fixes the ordering. The measured record is [Benchmarking](Benchmarking) and
-[Project Status](Project-Status). The reasoning that rests on it is [Rationale](Rationale), where
-every claim is labelled by how it was established. These pages sit below both. Where a research
+[Measured Results](Measured-Results). The reasoning that rests on it is [Rationale](Rationale),
+where every claim is labelled by how it was established. These pages sit below both. Where a research
 document and a rationale page disagree, the rationale page wins: [Rationale: Instances and
 Chunks](Rationale-Instances-And-Chunks) discards the 19.8× figure from [Research: Instance
 Container](Research-Instance-Container) as non-reproducible, and it is right to.

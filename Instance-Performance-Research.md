@@ -43,6 +43,18 @@ references into `falco-instance` were re-checked at `ca79507` and hold. Line ref
 sources are prefixed `MS:`; they are accurate for `26.1.2` and shift by a few lines on other
 versions.
 
+## Contents
+
+- [The short answer](#the-short-answer)
+- [The framing findings](#the-framing-findings)
+- [Two correctness findings that matter regardless of performance](#two-correctness-findings-that-matter-regardless-of-performance)
+- [What has to be measured first](#what-has-to-be-measured-first)
+- [Measures](#measures) — tier A, tier B and tier C
+- [What we advise against](#what-we-advise-against)
+- [Open questions](#open-questions)
+- [Suggested order](#suggested-order)
+- [References](#references)
+
 ## The short answer
 
 1. **On a default server, all player-driven block writes already run on a single thread.**

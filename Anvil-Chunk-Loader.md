@@ -583,7 +583,7 @@ covers variance between iterations of one JVM, not between JVM launches — see
 
 **`RegionFileComparisonBenchmark` was run twice in this form, and the table above is the second of
 the two runs.** The first is the four-row table
-[Project Status](Project-Status#the-region-file-against-the-one-minestom-ships-with) owns and
+[Measured Results](Measured-Results#the-region-file-against-the-one-minestom-ships-with) owns and
 [Benchmarking](Benchmarking) reproduces; **that first run is the canonical one**, it is where a
 correction is made, and the table above is an independent second run published only on this page.
 Neither supersedes the other and neither is an erratum for the other — they are two measurements of
@@ -706,8 +706,8 @@ for exactly that reason: they measure the level's own contribution so it can be 
 the class.** Four methods over five `distinctStates` levels make twenty configurations. The ten
 belonging to `falcoSave` and `minestomSave` are below, drawn as five rows because each row is one
 Falco figure against its Minestom counterpart — [Benchmarking](Benchmarking) and
-[Project Status](Project-Status) count those same measurements as the five published rows, which is
-the same half of the class described two ways. The ten configurations belonging to
+[Measured Results](Measured-Results) count those same measurements as the five published rows, which
+is the same half of the class described two ways. The ten configurations belonging to
 `compressFalcoLevel` and `compressMinestomLevel` have never been run into a published figure, which
 is why the subtraction above has not been performed on any row here. Where the rest of this
 documentation calls part of this class unpublished, that is the part it means.
