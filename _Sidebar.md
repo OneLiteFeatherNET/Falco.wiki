@@ -21,6 +21,15 @@
 **Why it is built this way**
 
 - [Rationale](Rationale) — the index for the five rationale pages
+  <details><summary>the five</summary>
+
+  - [Chunk Loading](Rationale-Chunk-Loading)
+  - [Lighting](Rationale-Lighting)
+  - [Instances and Chunks](Rationale-Instances-And-Chunks)
+  - [Concurrency](Rationale-Concurrency)
+  - [Measurement](Rationale-Measurement)
+
+  </details>
 - [Research](Research) — the index for the five investigations
 - [Research: Fluent API](Research-Fluent-API) — the investigation behind the builders; a record, not a reference
 
