@@ -16,7 +16,7 @@ and
 The version lives in exactly one place in the build, `build.gradle.kts` at the repository root:
 
 ```kotlin
-version = "0.3.0" // x-release-please-version
+version = "1.0.0" // x-release-please-version
 ```
 
 All four published modules — `falco-anvil`, `falco-light`, `falco-instance` and the BOM that pins
@@ -35,7 +35,7 @@ The second place the number appears is `.release-please-manifest.json`, which is
 record of where it left off:
 
 ```json
-{".":"0.3.0"}
+{".":"1.0.0"}
 ```
 
 Release Please writes both, and neither is edited by hand. The build reads only the first; the
@@ -46,7 +46,7 @@ manifest exists so the tool knows the current version without parsing a Gradle s
 | Setting | Value | Consequence |
 | --- | --- | --- |
 | `release-type` | `simple` | no language-specific updater; the version is carried entirely by the `extra-files` marker above |
-| `include-v-in-tag` | `true` | tags are `v0.3.0`, matching the existing `v0.2.0`, `v0.2.1`, `v0.3.0` |
+| `include-v-in-tag` | `true` | tags are `v1.0.0`, matching the existing `v0.2.0`, `v0.2.1`, `v0.3.0` |
 | `include-component-in-tag` | `false` | one component, so no `falco-` prefix on the tag |
 | `package-name` | `falco` | |
 | `changelog-path` | `CHANGELOG.md` | generated from Conventional Commit subjects |
@@ -72,7 +72,7 @@ if (providers.gradleProperty("snapshot").isPresent) {
 Every push to `main` that does not cut a release publishes the current state as a snapshot, and the
 derivation happens in the build script rather than on the command line. The reason is assignment
 order: `-Pversion=…` on the command line sets the project's version *before* the script runs, and the
-plain `version = "0.3.0"` assignment above then overwrites it. Instead, the script reads the
+plain `version = "1.0.0"` assignment above then overwrites it. Instead, the script reads the
 already-released version and bumps its patch number by one, appending `-SNAPSHOT`. That keeps Release
 Please's single marked line the only place a version number is ever written — the snapshot logic only
 reads it.
@@ -109,8 +109,8 @@ publish-snapshot:
 
 Everything that is not a release therefore ships a snapshot: a merged feature, a documentation fix,
 and Release Please opening or updating its own release pull request. The snapshot version is always
-one patch ahead of the last release, so `0.3.0` released means `0.3.1-SNAPSHOT` published until
-`0.3.1` or `0.4.0` is cut.
+one patch ahead of the last release, so `1.0.0` released means `1.0.1-SNAPSHOT` published until
+`1.0.1` or `1.1.0` is cut.
 
 There is deliberately no tag-triggered publish workflow next to this one. Release Please tags with
 the default `GITHUB_TOKEN`, and a tag pushed by that token does not re-trigger workflows in the same

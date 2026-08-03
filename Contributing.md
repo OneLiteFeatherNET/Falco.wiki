@@ -116,8 +116,8 @@ from it.
 
 | Push to `main` | Version | Endpoint |
 | --- | --- | --- |
-| Merges the Release Please PR | the released one, `0.3.0` at `ca79507` | `https://repo.onelitefeather.dev/releases` |
-| Anything else | the next patch with a suffix, `0.3.1-SNAPSHOT` | `https://repo.onelitefeather.dev/snapshots` |
+| Merges the Release Please PR | the released one, `1.0.0` at `144a6098` | `https://repo.onelitefeather.dev/releases` |
+| Anything else | the next patch with a suffix, `1.0.1-SNAPSHOT` | `https://repo.onelitefeather.dev/snapshots` |
 
 The two version strings are the values at `ca79507` and are illustrations of the mechanism rather
 than a statement about what the repositories hold today; the authoritative value is the

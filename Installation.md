@@ -26,9 +26,9 @@ repositories {
 }
 
 dependencies {
-    implementation("net.onelitefeather:falco-anvil:0.3.0")
-    implementation("net.onelitefeather:falco-light:0.3.0")
-    implementation("net.onelitefeather:falco-instance:0.3.0")
+    implementation("net.onelitefeather:falco-anvil:1.0.0")
+    implementation("net.onelitefeather:falco-light:1.0.0")
+    implementation("net.onelitefeather:falco-instance:1.0.0")
 
     // Minestom is compileOnly in Falco, so it does not arrive with these artefacts.
     // Falco declares no version for it, on purpose. You pick it.
@@ -48,9 +48,7 @@ to a build that consumes them:
 
 ```kotlin
 dependencies {
-    // Written in the three-argument form on purpose: the README updater in renovate.json rewrites
-    // the "group:name:version" form to the latest release, and the BOM has no release yet.
-    implementation(platform("net.onelitefeather", "falco-bom", "0.3.1-SNAPSHOT"))
+    implementation(platform("net.onelitefeather:falco-bom:1.0.0"))
 
     // No versions here — the platform above carries them. Take only the modules you need; a
     // platform constrains a version for each, it does not pull in one you did not declare.
@@ -60,10 +58,9 @@ dependencies {
 }
 ```
 
-The BOM was added after `0.3.0` was cut, so the release endpoint does not serve it yet and the
-snapshot coordinate above is the only one that resolves today. From the next release on it is a
-normal coordinate like the others, and this snippet should lose the snapshot version along with the
-comment explaining it.
+The BOM was added after `0.3.0` was cut, so for a while the release endpoint did not serve it and a
+snapshot coordinate was the only one that resolved. **`1.0.0` is the first release that carries it**,
+and it is a normal coordinate like the others from here on.
 
 Why `falco-bom` is a `java-platform` rather than a library, and how it is published, is in
 [Build Setup](Build-Setup) and [Publishing](Publishing).
@@ -80,8 +77,8 @@ repositories {
 ```
 
 The coordinates stay the same; only the version changes. It is the released version with its patch
-bumped and `-SNAPSHOT` appended — so while `0.3.0` is the latest release, the snapshot endpoint
-serves `0.3.1-SNAPSHOT`. That version keeps moving as commits land, which is the point of it and
+bumped and `-SNAPSHOT` appended — so while `1.0.0` is the latest release, the snapshot endpoint
+serves `1.0.1-SNAPSHOT`. That version keeps moving as commits land, which is the point of it and
 also the reason not to build a release of your own against it. How the version is derived is in
 [Versioning and Releases](Versioning-and-Releases).
 

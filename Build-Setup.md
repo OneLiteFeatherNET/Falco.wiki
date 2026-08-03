@@ -161,7 +161,7 @@ a test run, what the `-Werror` doclint policy enforces, and where the test heap 
 `./gradlew build` runs it. `falco-bom` is excluded: a `java-platform` has no classes to compare.
 
 ```properties
-apiBaselineVersion=0.3.0
+apiBaselineVersion=1.0.0
 ```
 
 **This property is raised by hand after every release.** Release Please rewrites `version` through
@@ -174,7 +174,7 @@ were found by deliberately removing a `public` method and watching the check sta
 
 **The baseline is resolved through a detached configuration.** Gradle substitutes an external
 dependency with a project of the same group and name from the same build, and it does so regardless
-of version — so `net.onelitefeather:falco-anvil:0.3.0` resolves to `project ':falco-anvil'`, and the
+of version — so `net.onelitefeather:falco-anvil:1.0.0` resolves to `project ':falco-anvil'`, and the
 comparison becomes the local jar against itself. Neither
 `resolutionStrategy.useGlobalDependencySubstitutionRules = false` nor an explicit
 `dependencySubstitution` rule prevents it. A detached configuration is not part of the project
