@@ -6,6 +6,11 @@ do, and what would somebody evaluating it need to know before depending on it? T
 answers those three questions from the sources, and it names the places where the honest answer is
 "we do not know" or "this is worse".
 
+**Looking for how to use it rather than why it exists?**
+[Instances and Chunks](Instances-And-Chunks) is the usage page — builder, chunk loader, the light
+engine, lifecycle listeners and shared worlds, with examples that are compiled rather than typed
+into a page.
+
 Three kinds of statement appear below and are marked wherever the difference matters. A **structural**
 claim is read in the source of one implementation or the other and names the file, the member and,
 for Minestom, the line — it says what the code does, and it is the only kind this page has in

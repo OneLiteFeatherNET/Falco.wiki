@@ -13,9 +13,13 @@ documentation that used to live in the repository as Markdown files.
 - [Anvil Chunk Loader](Anvil-Chunk-Loader) — what the loader does, how to use it, and what it
   deliberately does not do.
 - [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
+- [Instances and Chunks](Instances-And-Chunks) — the instance that unloads what it loaded, the chunk
+  that allocates its sections on demand, and the shared instance that keeps its settings to itself.
 
-The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage) and
-[Light Engine](Light-Engine#usage), both under *Usage*; which workloads run light computation at
+The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage),
+[Light Engine](Light-Engine#usage) and [Instances and Chunks](Instances-And-Chunks#usage), all under
+*Usage* — the ones on the last of those are compiled by `WikiSnippetCheck` in `falco-demo`, so they
+cannot quietly stop matching the code; which workloads run light computation at
 all, and which never reach the engine, is settled by the table under
 [*When this is worth using*](Light-Engine#when-this-is-worth-using); and the Minestom version behind
 the `<version>` placeholder in the README's quick start is recorded in

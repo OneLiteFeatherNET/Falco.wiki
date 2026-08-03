@@ -8,8 +8,7 @@
 - [Installation](Installation)
 - [Anvil Chunk Loader](Anvil-Chunk-Loader)
 - [Light Engine](Light-Engine)
-- [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) — the third module,
-  `falco-instance`
+- [Instances and Chunks](Instances-And-Chunks) — the third module, `falco-instance`
 
 **The measured record**
 
