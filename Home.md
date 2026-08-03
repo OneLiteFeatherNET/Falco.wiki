@@ -3,7 +3,7 @@
 This page is the index of the Falco wiki. Falco is a high-performance Anvil chunk loader and light
 engine for [Minestom](https://github.com/Minestom/Minestom), plus an `Instance` implementation that
 cleans up after itself. The [repository README](https://github.com/OneLiteFeatherNET/Falco#readme)
-covers what the project is and carries a four-step quick start; everything below is the long-form
+covers what the project is and carries a five-step quick start; everything below is the long-form
 documentation that used to live in the repository as Markdown files.
 
 ## Using Falco
@@ -18,7 +18,7 @@ documentation that used to live in the repository as Markdown files.
 
 The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage),
 [Light Engine](Light-Engine#usage) and [Instances and Chunks](Instances-And-Chunks#usage), all under
-*Usage* — the ones on the last of those are compiled by `WikiSnippetCheck` in `falco-demo`, so they
+*Usage* — the ones on the last of those are compiled by `DocumentationSnippets` in `falco-demo`, so they
 cannot quietly stop matching the code; which workloads run light computation at
 all, and which never reach the engine, is settled by the table under
 [*When this is worth using*](Light-Engine#when-this-is-worth-using); and the Minestom version behind
@@ -111,5 +111,5 @@ invocations including the benchmark jar, and
 [Testing and Javadoc](Testing-and-Javadoc#reproducing-a-test-run) under *Reproducing a test run*
 what `check` adds to `test` in each module.
 
-Everything above is the long-form documentation. The four-step quick start that precedes it is in
+Everything above is the long-form documentation. The five-step quick start that precedes it is in
 the [repository README](https://github.com/OneLiteFeatherNET/Falco#quick-start).

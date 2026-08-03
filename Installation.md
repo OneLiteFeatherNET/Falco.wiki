@@ -2,7 +2,7 @@
 
 Everything needed to add Falco to a build, and nothing past that. What each module does and how to
 call it is in [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine); the
-[repository README](https://github.com/OneLiteFeatherNET/Falco#readme) has a four-step quick start
+[repository README](https://github.com/OneLiteFeatherNET/Falco#readme) has a five-step quick start
 that gets a server serving a stored world.
 
 All three modules are published to the OneLiteFeather Reposilite, which serves them without
