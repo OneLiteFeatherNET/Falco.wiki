@@ -109,7 +109,24 @@ this one with it — declare both, or use the BOM. See [Installation](Installati
 
 ### Watching the lifecycle
 
-Two ways in, depending on how much you need.
+**Minestom's own events still fire, and for most application code they are the right thing.**
+`FalcoInstance` dispatches `InstanceChunkLoadEvent` and `InstanceChunkUnloadEvent`, and the block
+writer dispatches `PlayerBlockBreakEvent`, so a listener registered on the `GlobalEventHandler`
+works here exactly as it does on an `InstanceContainer`. Take those unless you have a reason not to.
+
+`ChunkLifecycleListener` is the other thing, and the difference is *when*, not *what*:
+
+| | `ChunkLifecycleListener` | `InstanceChunkLoadEvent` |
+| --- | --- | --- |
+| when | during the transition, inside the lock | after it, once the chunk is published and the future completed |
+| may call back into the instance | mostly no — stated per method | yes |
+| a throw | fails the chunk load and reaches the caller waiting on it | does not |
+| per block written | `onBlockChange`, no allocation | no equivalent |
+
+Take the listener when you must act *before* anybody else sees the chunk, or when you need per-block
+notification — which is what the light engine uses it for. Take the events for anything else.
+
+Two ways into the listener, depending on how much you need.
 
 The builder takes two consumers, which is enough for most things:
 
