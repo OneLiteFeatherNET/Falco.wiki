@@ -10,8 +10,10 @@ Three kinds of statement appear below and are marked wherever the difference mat
 claim is read in the source of one implementation or the other and names the file, the member and,
 for Minestom, the line — it says what the code does, and it is the only kind this page has in
 quantity. A **judgement** is an argument from the properties of the design that nobody measured, and
-it says so. A **measured** claim would name its benchmark, its parameters and its spread; there is
-not one on this page, and the section that explains why is
+it says so. A **measured** claim names its instrument and what it counted. There are two on this
+page, both of them counts rather than timings — the retained size of a chunk and the share of
+sections that hold nothing — and both are taken with jol and with a deterministic census, not with a
+timer. **No timing figure appears here**, and the section that explains why is
 [No speed gain is claimed](#no-speed-gain-is-claimed). One figure below looks like a measurement and
 is not treated as one — the sync-map factor quoted from the prior investigation, which came from a
 standalone probe outside this repository and is disowned in the sentence that carries it.
@@ -215,6 +217,29 @@ documents the limitation on `FalcoInstance` and in its `package-info.java` and l
 `FalcoInstance`, which follows from the same typing and is the correct answer, since no
 `FalcoInstance` ever shares chunks with anything.
 
+**None of that changed when `FalcoSharedInstance` was added on 2026-08-03**, and it is worth saying
+plainly, because the name invites the opposite reading. `FalcoSharedInstance extends SharedInstance`
+and its constructor takes an `InstanceContainer`, exactly as Minestom's does. It is not a way to
+share a `FalcoInstance`; that remains impossible, and for the same reason as before.
+
+What it is instead is a `SharedInstance` that stops writing its caller's settings into the container
+everyone else is looking at. Minestom's `SharedInstance` delegates several setters straight through,
+so configuring one view reconfigures the world for every other view of it. Five of those were found
+by reading the source and are answered by overrides that keep the value on the view:
+
+| Member | What Minestom's `SharedInstance` does | What this one does |
+| --- | --- | --- |
+| `setGenerator` / `generator` | writes the generator into the container | keeps it on the view, `volatile` because the configuring thread is not the reading one |
+| `setChunkSupplier` / `getChunkSupplier` | writes the supplier into the container | same |
+| `enableAutoChunkLoad` / `hasEnabledAutoChunkLoad` | flips the container's flag for everyone | the view decides for itself |
+| `saveInstance` | saves the container's tags under the view's name | saves the tags of the view |
+| the constructor | accepts any container | refuses one that is registered nowhere, because such a view can never receive a chunk |
+
+The one direction in which the view still defers to the container is chunk loading, and that is
+deliberate: the chunks *are* the container's, and a view that loaded its own would no longer be a
+view. `loadOptionalChunk` is overridden only so that the per-view auto-load decision is the one that
+answers.
+
 ### The chunk constructor and the empty viewer list
 
 `Chunk`'s constructor computes the shared instances whose players must also see the chunk
@@ -295,7 +320,7 @@ producing a chunk that can never be unloaded. `FalcoChunk#copy` is overridden fo
 `DynamicChunk#copy` returns a plain `DynamicChunk`, and such a copy handed to a `FalcoInstance` would
 be rejected — or, worse, accepted by an earlier version and then be unloadable.
 
-### The third barrier, and why the superclass is `DynamicChunk`
+### The third barrier, and why the superclass changed
 
 There is a member with exactly the same problem that is easy to miss, and it decided which class
 `FalcoChunk` extends. `Chunk` declares the block setter that carries a placement and a destruction as
@@ -310,23 +335,53 @@ protected abstract void setBlock(int x, int y, int z, Block block,
 `DynamicChunk` widens exactly that method to `public` (`instance/DynamicChunk.java:75-77`) [1]. Since
 an instance implementation *must*
 call it — it is the only way to hand a placement or a destruction down to the block handler, and
-`placeBlock` and `breakBlock` are meaningless without it — extending `DynamicChunk` rather than
-`Chunk` settles this barrier at the same time as the other two. That is why `FalcoInstance#writeBlock`
-takes a `FalcoChunk` and not a `Chunk` in its signature: the type is what makes the call legal.
+`placeBlock` and `breakBlock` are meaningless without it — the first version extended `DynamicChunk`
+rather than `Chunk`, which settled this barrier at the same time as the other two. That is why
+`FalcoInstance` takes a `FalcoChunk` and not a `Chunk` where it writes: the type is what makes the
+call legal.
 
-Beyond re-exposing those members, `FalcoChunk` adds nothing — no storage, no light handling, no
-packet handling. Minestom's block storage was never the part that needed replacing.
+**Since 2026-08-03 the superclass is `Chunk`, and the widening is done here.** `FalcoChunk` declares
+the setter `public` itself and holds its blocks in a `BlockStorage` of its own, so nothing about the
+storage is inherited any more. The barrier is unchanged — it is answered one class lower down.
+
+The sentence that used to stand here said that `FalcoChunk` adds nothing beyond re-exposing those
+members, and that Minestom's block storage was never the part that needed replacing. Both were true
+of the first version and neither is true now. What changed the answer was a measurement rather than
+an opinion: a `DynamicChunk` allocates all of its sections in its constructor and builds both
+heightmaps in field initialisers, so an empty chunk retains 192 objects and 6 848 bytes before
+anything is written into it. On a generated overworld 62.24 % of sections hold no blocks at all
+(441 finished chunks around one spawn, counted with `EmptySectionCensusTest`), and every one of them
+was being paid for.
+
+`FalcoChunk` allocates a section when something writes into it and builds a heightmap when something
+asks for one. Empty sections share a single flyweight. A fresh chunk retains **25 objects and
+840 bytes**, which is 87.7 % less — see
+[A chunk that allocates what it uses](Measured-Results#a-chunk-that-allocates-what-it-uses) for the
+full table and for what a *filled* chunk does and does not save. That last part matters more than the
+headline: a chunk whose sections all hold blocks saves 104 bytes and nothing else. The flyweight pays
+for sections that hold nothing, and a full chunk has none.
 
 ## No speed gain is claimed
 
 This is the part most likely to be misread, so it is stated flatly: **`falco-instance` is not faster
-than `InstanceContainer`, and no measurement in this repository says it is.** `falco-benchmarks`
-contains benchmarks for the Anvil loader and the light engine only; there is no instance benchmark,
-and therefore no figure to quote. Every performance statement below is read from source and labelled
-as such.
+than `InstanceContainer`, and no measurement in this repository says it is.** What it does use is
+less memory, and that is a different claim with a different instrument behind it.
 
-The reason the module makes no throughput claim is structural. Chunk and entity ticking is not done
-by the instance. `ServerProcessImpl.serverTick` does this [1]:
+The distinction is worth keeping sharp, because the two are easy to conflate:
+
+| Claim | Instrument | Status |
+| --- | --- | --- |
+| A chunk retains fewer objects and fewer bytes | jol 0.17, object graph walked and counted | **Measured**, deterministic, see [A chunk that allocates what it uses](Measured-Results#a-chunk-that-allocates-what-it-uses) |
+| Most sections of a generated world are empty | a census over 441 finished chunks | **Measured**, deterministic, 62.24 % |
+| Anything happens *faster* | a timer | **Not measured.** `falco-benchmarks` has a JMH suite for the Anvil loader and the light engine; the instance benchmarks it has since gained have never been run as a baseline on an idle machine, so no timing figure from them is quotable and none is quoted |
+
+Counting objects is repeatable on a loaded machine and a timing is not, which is why one appears here
+and the other does not. A smaller footprint may or may not show up as throughput — that depends on
+allocation pressure and on the garbage collector, and nobody here has measured it either way.
+
+There is also a structural reason for the throughput claim being absent, and that part has not
+changed. Chunk and entity ticking is not done by the instance. `ServerProcessImpl.serverTick` does
+this [1]:
 
 ```java
 // Tick all instances                                    // ServerProcessImpl.java:309
@@ -395,9 +450,10 @@ access pattern was not measured.
 
 The prior investigation reports the sync map as "up to 19.8× slower in the measured access pattern".
 **That figure is not reproducible from this repository** — it came from a standalone probe outside
-it, there is no instance benchmark here, and this document does not rely on it. What can be said from
-the source alone is that the two structures make opposite trade-offs, and that nobody has measured
-which one wins for chunk streaming. If that ever matters, it needs a benchmark, not an argument.
+it, no instance timing has ever been produced here, and this document does not rely on it. What can
+be said from the source alone is that the two structures make opposite trade-offs, and that nobody
+has measured which one wins for chunk streaming. If that ever matters, it needs a benchmark run, not
+an argument — the benchmark classes exist since 2026-08-03, the run does not.
 
 ## What this module deliberately does not attempt
 

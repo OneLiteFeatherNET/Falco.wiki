@@ -15,14 +15,19 @@ whose `±` covers more than one JVM launch. A page carrying a run of its own say
 stands. The rest of the working record — the structural facts, the decisions these runs fed, the
 defects found and fixed, and what is still open — is [Project Status](Project-Status).
 
-> **Read this before quoting a number.** Everything measured here comes from *one* machine, on *one*
+> **Read this before quoting a number.** Every *timing* here comes from *one* machine, on *one*
 > JVM, under *one* load, and none of it is an absolute statement about either implementation. What
 > the `±` covers is defined once in [Rationale: Measurement](Rationale-Measurement); how to re-run
 > any of it is in [Benchmarking](Benchmarking).
+>
+> [Counted](#counted) is the exception and is separated for it: object and byte counts are
+> deterministic, carry no `±`, and are unaffected by what else the machine was doing. They are the
+> only figures on this page that survive being taken on a busy machine.
 
 ## Contents
 
-- [Measured](#measured) — the measurement environment, then every published table with its provenance
+- [Measured](#measured) — the measurement environment, then every published timing with its provenance
+- [Counted](#counted) — object and byte counts, which have no spread and are kept apart for that reason
 - [References](#references)
 
 The eight measured sections under [Measured](#measured), in order, with the environment they were
@@ -42,6 +47,9 @@ be:
 [stages of the light path](#where-the-time-goes-in-the-light-path)
 
 [optimisations these numbers produced](#optimisations-these-numbers-produced)
+
+Under [Counted](#counted), one section that is not a timing:
+[a chunk that allocates what it uses](#a-chunk-that-allocates-what-it-uses)
 
 ---
 
@@ -935,6 +943,85 @@ rows resolves a difference, and that row is confounded by the compression level,
 loaders are measured as they ship and they ship different ones. What is unpublished is the
 `compress*Level` pair that removes the confound — without it the palette claim cannot be separated
 from the zlib level. That subtraction is the gap, and it is the cheapest one on this page to close.
+
+---
+
+## Counted
+
+The tables above are timings, and every one of them carries a spread because a timing without one
+says nothing. This section is different in kind and is separated for that reason: it counts objects
+and bytes in a heap, and a count has no spread. Running it twice on the same JVM gives the same
+answer, which is why these figures were taken on a machine that was not idle without that costing
+them anything — the objection that rules out publishing a timing from a loaded machine does not
+apply to an object count.
+
+**Instrument.** jol 0.17 (`org.openjdk.jol:jol-core`), OpenJDK 25.0.3, `-XX:-UseCompactObjectHeaders`
+unless a row says otherwise. The counts come from the test sources of `falco-benchmarks`, not from
+its JMH suite: `ChunkFootprintTest`, `PaletteFootprintTest` and `EmptySectionCensusTest`. They run in
+every pull request, on ubuntu and windows — and not on macOS, where the test JVM of that module hangs
+before the first test for reasons that are recorded but not diagnosed.
+
+**What is being counted.** Everything reachable from the chunk *and* its instance, minus everything
+reachable from the instance alone. The difference is the set of objects that exist because the chunk
+exists. Anything a chunk causes to be allocated but stores outside itself falls on the instance side
+and is not in these numbers.
+
+### A chunk that allocates what it uses
+
+| | objects | bytes |
+| --- | ---: | ---: |
+| a fresh chunk, Minestom `DynamicChunk` | 192 | 6 848 |
+| a fresh chunk, `FalcoChunk` | **25** | **840** |
+| difference | −167 | −6 008 (−87.7 %) |
+
+A `DynamicChunk` allocates all 24 sections in its constructor and builds both heightmaps in field
+initialisers. A `FalcoChunk` allocates a section when something writes into one, builds a heightmap
+when something asks for one, and lets every empty section share a single flyweight.
+
+**What this does not say.** It is a statement about an *empty* chunk, and the saving shrinks as the
+chunk fills, because the flyweight only pays for sections that hold nothing:
+
+| | saving |
+| --- | ---: |
+| a fresh chunk | 6 008 B |
+| a chunk whose sections all hold blocks | 104 B |
+
+Whether that matters for a given world is decided by how many sections are actually empty in it, and
+that is measurable rather than arguable:
+
+| | |
+| --- | ---: |
+| empty sections in a generated overworld | **62.24 %** |
+| sample | 441 finished chunks around one spawn |
+
+**How many sections a read or a write materialises**, which is where the design either holds or
+falls apart:
+
+| operation | sections materialised, of 24 |
+| --- | ---: |
+| constructing a chunk | 0 |
+| a pure read | 0 |
+| one `setBlock` at y = 64 | 10 |
+| generating y = −64…0 | 4 |
+| `getSections()` | 24 |
+
+Two of those rows are the interesting ones. The ten sections of a single `setBlock` are not the write
+— they are the heightmap descent that follows it, which is why writing top-down and bottom-up differ
+by a factor of six (18 sections against 3 for the same two blocks in the opposite order). And
+`getSections()` materialising all 24 is the reason `BlockStorage` offers `view(int)` and `views()`:
+on a lazy chunk, asking for the sections is a write in disguise.
+
+**Where the palette break-even lies**, measured because it decides whether indirect storage is worth
+its indirection at all:
+
+| | |
+| --- | ---: |
+| indirect cheaper than direct below | 192 entries |
+| direct cheaper above | 224 entries |
+
+**No timing figure belongs in this section**, and none is in it. Whether a smaller footprint shows up
+as throughput depends on allocation pressure and on the collector, and nobody here has measured that
+either way.
 
 ---
 

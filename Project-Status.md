@@ -118,14 +118,20 @@ Verified against the sources or by running probe code. Knowing these prevents re
   `FalcoAnvilLoader#resolveRegionDirectory` handles both layouts. Found while building falco-demo,
   where a comparison that missed this would have reported a fictional speedup.
 
-**Two things this project ships that cannot be used together**
-- **`FalcoInstance` and `FalcoLightingChunk` are mutually exclusive.** `FalcoInstance` refuses any
-  chunk which is not a `FalcoChunk`, because `Chunk#onLoad` and `#unload` are package-private and
-  `FalcoChunk` exists to reopen them. `FalcoLightingChunk` extends `DynamicChunk`. Handing a
-  `FalcoInstance` the supplier of a `ChunkLightScheduler` therefore fails on the first chunk it
-  loads, not at startup. Either run the self-maintaining light on an `InstanceContainer`, or run a
-  `FalcoInstance` and drive `ChunkLightService` yourself. Found while building the demo servers; the
-  two features were developed separately and never met until then.
+**Two things this project shipped that could not be used together — resolved 2026-08-03**
+- **`FalcoInstance` and `FalcoLightingChunk` used to be mutually exclusive, and are not any more.**
+  `FalcoInstance` refuses any chunk which is not a `FalcoChunk`, because `Chunk#onLoad` and `#unload`
+  are package-private and `FalcoChunk` exists to reopen them — while `FalcoLightingChunk` extended
+  `DynamicChunk`. Handing a `FalcoInstance` the supplier of a `ChunkLightScheduler` therefore failed
+  on the first chunk it loaded, not at startup, and the only options were to run the self-maintaining
+  light on an `InstanceContainer` or to drive `ChunkLightService` yourself. It was found while
+  building the demo servers; the two features had been developed separately and never met until then.
+
+  `FalcoLightingChunk` now extends `FalcoChunk` and both run together. Closing this was the reason
+  the chunk was rewritten to own its storage in the first place — the footprint result came out of
+  the same work, but it was not what the work was for. The change cost binary compatibility: the
+  class is `final` now, which is recorded as a deliberate break in `gradle/api-breaks.properties`
+  along with the baseline it was judged against.
 - The way out would be a chunk that is both, which means either `FalcoChunk` growing the light
   behaviour or `FalcoLightingChunk` growing the reopened hooks. Neither is written.
 
@@ -505,6 +511,34 @@ once, at the chunk, where `FalcoChunk` answers it. The reason the module exists 
 `InstanceManager#unregisterInstance`, which unloads chunks only for an `InstanceContainer` and leaves
 every chunk, tick partition and entity of any other instance behind.
 
+**The chunk owns its storage, and allocates it on demand.** `FalcoChunk extends Chunk` and holds a
+`BlockStorage`; until 2026-08-03 it extended `DynamicChunk` and inherited one. A `DynamicChunk`
+allocates all 24 sections in its constructor and builds both heightmaps in field initialisers, so an
+empty chunk costs 192 objects and 6 848 bytes before anything is written into it — on a generated
+overworld, where 62.24 % of sections hold nothing, most of that is paid for air. A `FalcoChunk`
+materialises a section on the first write into it, builds a heightmap on the first question, and
+shares one flyweight across every empty section: **25 objects, 840 bytes, −87.7 %**. The full tables,
+including what a *filled* chunk does not save and how many sections each operation materialises, are
+in [Counted](Measured-Results#counted). No timing claim goes with any of it.
+
+**`FalcoInstance` delegates rather than does.** It had grown to 1 119 lines covering the registry,
+loading, block writing, generation and persistence at once. It now holds exactly four collaborators —
+`ChunkRegistry`, `BlockWriter`, `ChunkPersistence`, `ChunkLifecycle` — and `InstanceFacadeTest`
+asserts that count, so a fifth field fails the build rather than passing unnoticed.
+
+**A shared instance that stops writing through.** `FalcoSharedInstance extends SharedInstance` and,
+like Minestom's, takes an `InstanceContainer` — it is **not** a way to share a `FalcoInstance`, which
+remains impossible for the typing reason it always was. What it fixes is that Minestom's
+`SharedInstance` delegates `setGenerator`, `setChunkSupplier` and `enableAutoChunkLoad` straight into
+the container, so configuring one view reconfigures the world for every other view, and that
+`saveInstance` saves the container's tags under the view's name. Each is answered by an override that
+keeps the value on the view.
+
+**`FalcoLightingChunk` now extends `FalcoChunk` and is `final`.** That was the point the whole
+storage rewrite aimed at — the light engine and the chunk lifecycle on one instance — and it is a
+break of binary compatibility, deliberately taken and recorded in `gradle/api-breaks.properties`
+with the baseline it was judged against.
+
 **The generator writes into clones.** `applyGenerator` hands the generator copies of the palettes of
 every section and moves them over only after it returns; `InstanceContainer#generateChunk` hands over
 the live ones and catches whatever the generator throws into the exception manager. A generator that
@@ -835,6 +869,25 @@ and a fully mixed one holds 8 KB, so the figure is a property of the world rathe
 
 ### 2. Smaller items
 
+- **`FalcoChunk#tick` walks its tickable map without a lock**, and `Int2ObjectOpenHashMap` is not
+  thread-safe: a concurrent `setBlock` that rehashes the map while the tick thread walks it can yield
+  garbage or spin. Inherited rather than introduced — `DynamicChunk` has the identical race with its
+  own map — and Minestom's `Chunk#tick` contract says outright that the method "doesn't necessary
+  have to be thread-safe". ArchUnit cannot see it, because the field is `final` and the rule that
+  would catch it skips final fields by construction. Fixing it is a design choice with a cost on a
+  path that runs for every chunk every tick: take the read lock in `tick`, make the map concurrent,
+  or confine writes to the chunk's tick thread.
+- **`:falco-benchmarks:test` hangs on macOS and is skipped there.** The test JVM starts and no test
+  ever reports; the module writes zero-byte result files and the runner terminates orphan `java`
+  processes at the end. It is the only module whose test JVM runs with `allowAttachSelf`,
+  `EnableDynamicAgentLoading`, `jol.magicFieldOffset` and a 4 GB heap on a 7 GB runner, which is what
+  jol needs to measure retained size — but **which of those hangs on arm64 is not diagnosed**. The
+  counted figures are therefore proven on two of three platforms, and a regression that only appears
+  on arm64 would pass unnoticed. `-Pfalco.macOsFootprintTests` forces the task back on.
+- **No instance benchmark has ever been run as a baseline.** `falco-benchmarks` has gained JMH
+  classes for the instance and the chunk, but the full run takes over two hours and refuses to start
+  above a load average of 1.5, and no idle machine has been available. Until it has run, no timing
+  figure about the instance work belongs in this wiki, and none is in it.
 - Border exchange between chunks settles one ring deep; a fully converged result over a large area
   needs the exchange repeated. Both parts that were outright wrong are fixed: writing the ring back,
   and the ring not reaching the diagonal chunks of the area (#24). What remains is the depth of the
@@ -938,7 +991,7 @@ here and nowhere else.
 | Subject | On what basis | Verdict |
 | --- | --- | --- |
 | **Palette** | Structural, verified with `javac` and at runtime | Impossible. `sealed interface Palette permits PaletteImpl` is a hard compiler error, and `Section` is a record holding that exact type. |
-| **`InstanceContainer`** | Structural for the "possible" half, measured for the "pointless" half | Possible but pointless **as asked**. It compiles and runs, but four `instanceof InstanceContainer` sites silently take another path for a foreign type, and the tick parallelism the request targeted lives in the global `ThreadDispatcher`, not in the container. `falco-instance` was built later for a different reason and still claims none of the speed the original question was about — see [Instance](#instance) above. |
+| **`InstanceContainer`** | Structural for the "possible" half, measured for the "pointless" half | Possible but pointless **as asked**. It compiles and runs, but four `instanceof InstanceContainer` sites silently take another path for a foreign type, and the tick parallelism the request targeted lives in the global `ThreadDispatcher`, not in the container. `falco-instance` was built later for a different reason and **still claims none of the speed the original question was about**. What it has since gained is a memory result rather than a throughput one: a chunk that allocates sections on demand retains 25 objects and 840 bytes against 192 and 6 848 — see [Instance](#instance) above and [Counted](Measured-Results#counted). The verdict on the original question is unchanged, because that question was about time. |
 | **Light engine** | Measured, but by a standalone probe rather than by this suite — the load-path breakdown in [Research: Light Engine](Research-Light-Engine) put the two workloads that a faster engine touches at 2.2 ms per relit chunk and 0.586 ms per block placement, against 0 % for loading a pre-lit world. That probe recorded no machine, no run configuration and no uncertainty, and cannot be re-run from this repository; [Research](Research) says so of every number in those documents. What the figures established is which workload to look at, not how much was there to win | Possible and worth it — this is what was built. |
 
 The recurring lesson: **sealed-ness decides whether it is possible, and the profile decides whether

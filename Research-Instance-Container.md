@@ -122,9 +122,11 @@ reproducible from this repository**:
 Read the first two as "the wait is unbounded in the pathological case", which is what the structure
 of the code establishes on its own, and not as factors. The third is explicitly discarded by
 [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks): it came from a probe outside this
-repository, there is no instance benchmark here, and no argument in the wiki relies on it. Whether
-either structure wins for chunk streaming is unmeasured — [Instance
-Performance](Instance-Performance-Research) specifies the benchmark that would settle it.
+repository, no instance timing has ever been produced here, and no argument in the wiki relies on it.
+Whether either structure wins for chunk streaming is unmeasured — [Instance
+Performance](Instance-Performance-Research) specifies the benchmark that would settle it. Instance
+benchmark classes exist since 2026-08-03; none has been run as a baseline, so the sentence still
+holds for the reason it always did.
 
 One earlier suspicion was **refuted**: `retrieveChunk` does not leak `loadingChunks` entries. It does
 leave a permanent zombie chunk when `unloadChunk` races a running `loadChunk`, and

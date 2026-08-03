@@ -11,9 +11,15 @@ about how fast the module is.
 > The repository's position on `falco-instance` is, in the words of the
 > [README](https://github.com/OneLiteFeatherNET/Falco#readme): **"No speed gain is claimed and none
 > is measured"**. [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) says the same,
-> and **this document does not change it.** There is no instance benchmark in the repository at all:
-> `falco-benchmarks/build.gradle.kts` declares `jmhImplementation(project(":falco-anvil"))` and
-> `jmhImplementation(project(":falco-light"))` and nothing for `falco-instance`.
+> and **this document does not change it.** When it was written there was no instance benchmark in
+> the repository at all. Since 2026-08-03 there is: `falco-benchmarks/build.gradle.kts` declares
+> `jmhImplementation(project(":falco-instance"))` beside the anvil and light lines, and four JMH
+> classes exist for the chunk and the instance. **None has been run as a baseline** — the full run
+> takes over two hours and refuses to start above a load average of 1.5 — so there is still no
+> instance timing to quote, and every gain claimed below still rests on source reading alone. What
+> did arrive is a set of *counts*: object and byte figures from jol, deterministic, published under
+> [Counted](Measured-Results#counted). They say a chunk is smaller. They say nothing about how long
+> anything takes.
 >
 > Every "gain" below is a **conjecture about an unmeasured quantity**, marked `(estimated)` where it
 > is quantitative and named as a mechanism where it is not. Several of them stand next to a cost item
@@ -529,9 +535,10 @@ artefacts); `ScopedValue` (there is no `ThreadLocal` to replace — zero hits); 
 Not verifiable from the code. The first entry is not one item among six — it is the state of the
 whole document.
 
-- **Every performance gain in this document, without exception.** There is no instance benchmark.
-  Not one figure, ranking, tier or "gain" line on this page rests on a measurement, and no amount of
-  source reading can supply one.
+- **Every performance gain in this document, without exception.** Not one figure, ranking, tier or
+  "gain" line on this page rests on a measurement, and no amount of source reading can supply one.
+  Instance benchmarks exist since 2026-08-03 but have never been run as a baseline, so this entry is
+  unchanged in substance: the instrument is no longer missing, the run still is.
 - Whether a shipped vanilla `BlockPlacementRule` or `BlockHandler` reads the world, making the deadlock
   shape reachable.
 - Whether the `Long` boxing in `chunks.get(index)` survives escape analysis.

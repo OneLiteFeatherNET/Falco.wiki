@@ -50,7 +50,8 @@ trust the code, and for whoever re-opens one of these questions later:
   light and Starlight and Phosphor exist, and which of the usual arguments did not survive being
   checked.
 - [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) — why `falco-instance` exists
-  although it claims no speed advantage, and the chunk leak that is the whole argument for it.
+  although it claims no speed advantage, the chunk leak that is the whole argument for it, and the
+  chunk that allocates its sections on demand instead of all of them up front.
 - [Rationale: Concurrency](Rationale-Concurrency) — why the region files are guarded by a per-entry
   seqlock and a hard refusal after `close()` rather than by the locks a reviewer would reach for
   first.

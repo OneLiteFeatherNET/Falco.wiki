@@ -255,11 +255,18 @@ for (Chunk chunk : expanded) {
 }
 ```
 
-`FalcoChunk extends DynamicChunk`, so after an `AbsoluteBlockBatch` the surrounding chunks never
-resend their light. This is a chunk-type coupling and has nothing to do with the instance. Two ways
-out, both inside Falco: make `FalcoChunk` extend `LightingChunk`, or have a Falco batch type resend
-light itself. This is an assessment from reading the source — it was not measured, because the branch
-only runs after a tick and the probe does not tick the instance.
+`FalcoChunk` extended `DynamicChunk` when this was written, so after an `AbsoluteBlockBatch` the
+surrounding chunks never resent their light. This is a chunk-type coupling and has nothing to do with
+the instance. Two ways out were named, both inside Falco: make `FalcoChunk` extend `LightingChunk`,
+or have a Falco batch type resend light itself. This was an assessment from reading the source — it
+was not measured, because the branch only runs after a tick and the probe does not tick the instance.
+
+**Closed on 2026-08-03, by neither of those two routes.** `FalcoChunk` now extends `Chunk` and
+`FalcoLightingChunk` extends `FalcoChunk`, so a batch against such a chunk still takes the branch
+that skips a resend — and does not need it. A batch writes through `setBlock`, which reports the
+position to the light listener, so the next tick lights the whole touched region and sends it. The
+result arrives one tick later than Minestom's would, and it arrives for the ring around the batch as
+well, which Minestom's path does not manage.
 
 **How it was actually closed: neither of the two ways above**
 
