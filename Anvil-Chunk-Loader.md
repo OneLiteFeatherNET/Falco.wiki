@@ -181,7 +181,8 @@ snapshot on it sits directly on the root compound, under the key `sections`
 at an older world found nothing there:
 [`NbtReads.optionalList`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/NbtReads.java)
 returns an empty list for an absent key instead of failing, so every such chunk decoded to nothing
-but air — no error, no log line — and a save then wrote that empty chunk over the real one.
+but air — no error, no log line — and a save could then have written that empty chunk over the real
+one.
 
 `requireReadableVersion` closes that gap
 ([`FalcoAnvilLoader#requireReadableVersion`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java))
