@@ -39,7 +39,7 @@ not an API reference, which is what the Javadoc is for.
 > `@ApiStatus.Experimental`. Signatures, class layout and behaviour may still change in a minor
 > release. Do not rely on it in code you cannot adapt.
 
-The annotation is present on all thirteen public types of the package —
+The annotation is present on all twenty-two public types of the package —
 [`FalcoAnvilLoader`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
 [`RegionFile`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java),
 [`RegionConstants`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionConstants.java),
@@ -52,8 +52,18 @@ The annotation is present on all thirteen public types of the package —
 [`NbtReads`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/NbtReads.java),
 [`SectionCodec`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/SectionCodec.java),
 [`AnvilDiagnostics`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java),
-[`AnvilChunkException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilChunkException.java).
-(`SectorAllocator` is package-private and carries no annotation.)
+[`AnvilChunkException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilChunkException.java),
+[`AnvilFault`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilFault.java),
+[`AnvilFormatException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilFormatException.java),
+[`ChunkDataException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkDataException.java),
+[`ChunkLocation`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkLocation.java),
+[`RegionFormatException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFormatException.java),
+[`ChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkVersionPolicy.java),
+[`DefaultChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultChunkVersionPolicy.java),
+[`UnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/UnknownEntryPolicy.java) and
+[`DefaultUnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultUnknownEntryPolicy.java).
+(The package-private `SectorAllocator` and `ServiceResolution` carry no annotation and are not among
+the twenty-two.)
 
 **Opt-in only.** Nothing switches to this loader by itself. A server keeps using whatever loader it
 uses today until it constructs a `FalcoAnvilLoader` explicitly.
@@ -184,10 +194,12 @@ returns an empty list for an absent key instead of failing, so every such chunk 
 but air — no error, no log line — and a save could then have written that empty chunk over the real
 one.
 
-`requireReadableVersion` closes that gap
-([`FalcoAnvilLoader#requireReadableVersion`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java))
-and runs on every load, right after the raw compound is parsed and before anything is decoded from
-it. It draws the line two independent ways:
+`DefaultChunkVersionPolicy#check` closes that gap
+([`DefaultChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultChunkVersionPolicy.java))
+and, as the loader's default `ChunkVersionPolicy`, runs on every load, right after the raw compound is
+parsed and before anything is decoded from it — see [Replaceable
+policies](#replaceable-policies) below for how a caller can swap this check out for one of its own,
+or turn it off entirely. It draws the line two independent ways:
 
 1. **Layout.** A root compound that carries no `sections` but does carry a `Level` compound is the
    pre-`21w43a` shape, and is refused outright — regardless of what `DataVersion` says, or whether
@@ -208,8 +220,8 @@ The version check treats an absent `DataVersion` and a broken one differently, o
 * **Wrong type or negative is refused.** Both are a value somebody actually wrote, and neither
   describes a version this loader can trust, so both are treated as a version below the floor rather
   than as "nothing was written". `NbtReads.optionalInteger` cannot tell "wrong type" apart from
-  "absent" by itself — both fall back to the same default — so `requireReadableVersion` checks
-  presence itself first. A negative value needs no separate branch at all: it simply fails the same
+  "absent" by itself — both fall back to the same default — so `DefaultChunkVersionPolicy#check`
+  checks presence itself first. A negative value needs no separate branch at all: it simply fails the same
   `version >= minimumDataVersion` comparison every other version is checked against.
 * **Present, valid and below the floor is refused**, whatever the number actually is.
 
@@ -452,13 +464,14 @@ It also avoids the array-tag iterators of Adventure 5.1.1, which stop one entry 
 
 `BiomePaletteResolver` does **not** read the biome registry in its constructor. It stores a
 `Supplier<DynamicRegistry<Biome>>` and resolves it on first use, behind double-checked locking on a
-`volatile` field holding a private `Registries` record
+`volatile` field that holds the registry itself, not a wrapping record
 ([`BiomePaletteResolver.registrySupplier`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java),
-[`BiomePaletteResolver.resolved`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java),
-[`BiomePaletteResolver#registries`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java)).
-The record pairs the registry with the id of the fallback biome, so both are published together by
-a single volatile write
-([`BiomePaletteResolver.Registries`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java)).
+[`BiomePaletteResolver.resolvedRegistry`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java),
+[`BiomePaletteResolver#registry`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java)).
+There is no fallback id to pair it with any more: an unknown biome is now handed to an
+`UnknownEntryPolicy` (see [Replaceable policies](#replaceable-policies)) rather than falling back to
+a hardcoded plains id stored next to the registry, so the single volatile write publishes only the
+`DynamicRegistry<Biome>` itself.
 
 The reason is a hard ordering constraint. `MinecraftServer.getBiomeRegistry()` dereferences the
 static `serverProcess` field (Minestom `MinecraftServer.java:280`), which stays `null` until
@@ -511,7 +524,7 @@ loudly.
 | **Block entities in single-value sections** | Block entities are collected only inside the `getAll` callback of the non-uniform branch (`instance/anvil/AnvilLoader.java:456-468`); when `section.blockPalette().singleValue() != -1` that branch is skipped entirely (`:436-441`). | `collectBlockEntities` walks every block position of the chunk independently of the palette shape (`FalcoAnvilLoader#collectBlockEntities`). | A section whose blocks all share one state id but where some carry NBT or a handler — for example a section of air with handler-marked positions — loses all of its block entities on save in Minestom. |
 | **Palette bits-per-entry on load** | `Palette.load(palette, values)` derives bits-per-entry from `palette.length` alone and ignores `values.length` (`instance/palette/PaletteImpl.java:127-132`), called at `instance/anvil/AnvilLoader.java:234` and `:248`. | Derived from the palette size, then verified against the actual `long[]` length (`PaletteData#read`, `BitPacker#resolveBitsPerEntry`); if the two disagree the data is unpacked with the resolved width and written entry by entry (`FalcoAnvilLoader#apply`). | The format permits a writer to use a wider bits-per-entry than the palette size requires. Minestom decodes such a section with the wrong stride, producing wrong blocks with no error. Falco detects the mismatch from the array length and decodes with the width that actually fits. |
 | **Palette deduplication on save** | Linear search per block: `blockPaletteIndices.indexOf(value)` on an `IntArrayList` (`instance/anvil/AnvilLoader.java:447`); same for biomes with `biomePalette.indexOf(biomeName)` on an `ArrayList<BinaryTag>` (`:484`). | `PaletteData.encode` assigns indices via `HashMap.computeIfAbsent` (`PaletteData#encode`). | Minestom's per-section cost is O(n·m) for n = 4096 blocks and m = distinct states in the section (biomes: O(64·m) with a deep `BinaryTag` equality per probe). Falco is O(n) hash lookups. This is a structural difference in the algorithm, not a measured figure. |
-| **Registry access at class initialisation** | Static fields read the biome registry and the block state count during class init: `BIOME_REGISTRY = MinecraftServer.getBiomeRegistry()`, `PLAINS_ID`, `new CompoundBinaryTag[Block.statesCount()]` (`instance/anvil/AnvilLoader.java:46-48`). | The biome registry is resolved lazily on first use behind a `volatile` field, and the supplier is injectable (`BiomePaletteResolver.resolved`, `BiomePaletteResolver(AnvilDiagnostics, Supplier)`, `BiomePaletteResolver#registries`). Block lookups go through `Block.fromKey` per palette entry (`BlockPaletteResolver#toId`). | Merely referencing `AnvilLoader` before the server registries exist fails in the static initialiser, so the class cannot be constructed during early startup and unit tests must boot a server. In Falco the loader can be constructed before the registries are populated, and the resolver can be tested with a supplied registry. |
+| **Registry access at class initialisation** | Static fields read the biome registry and the block state count during class init: `BIOME_REGISTRY = MinecraftServer.getBiomeRegistry()`, `PLAINS_ID`, `new CompoundBinaryTag[Block.statesCount()]` (`instance/anvil/AnvilLoader.java:46-48`). | The biome registry is resolved lazily on first use behind a `volatile` field, and the supplier is injectable (`BiomePaletteResolver.resolvedRegistry`, `BiomePaletteResolver(AnvilDiagnostics, Supplier)`, `BiomePaletteResolver#registry`). Block lookups go through `Block.fromKey` per palette entry (`BlockPaletteResolver#toId`). | Merely referencing `AnvilLoader` before the server registries exist fails in the static initialiser, so the class cannot be constructed during early startup and unit tests must boot a server. In Falco the loader can be constructed before the registries are populated, and the resolver can be tested with a supplied registry. |
 | **Logging and diagnostics** | Unthrottled per-chunk `WARN` for partially generated chunks (`instance/anvil/AnvilLoader.java:142`), per-tag `WARN` for invalid sections (`:203`), block entity tags (`:304`) and non-string block properties (`:273-276`). No counters, no summary. | `AnvilDiagnostics` admits only the first occurrence of a distinct name and caps the tracking sets at `MAX_TRACKED_NAMES = 64` (`AnvilDiagnostics.MAX_TRACKED_NAMES`, `AnvilDiagnostics#track`); a partial chunk reports once per distinct `Status` value under the same cap (`AnvilDiagnostics#reportPartialChunk`) and a section outside the world is logged at `TRACE` (`FalcoAnvilLoader#decodeSections`). A summary line is written on close (`FalcoAnvilLoader#logSummary`). | A world with many partial chunks or one unknown modded block produces one log line per chunk in Minestom, which buries everything else. In Falco the same condition produces one line per distinct value plus a counter, and the cap keeps a corrupt world from growing the tracking sets without bound. |
 | **Header write per chunk** | `writeHeader` rewrites the whole 8192-byte header on every dirty save (`instance/anvil/RegionFile.java:182-196`, called at `:131`). | `writeEntry` writes only the 4-byte location and the 4-byte timestamp of the affected index (`RegionFile#writeEntry`). | Minestom rewrites 1024 location and 1024 timestamp entries to change one of each. Beyond the write volume, a crash during that rewrite can damage entries of unrelated chunks; an 8-byte update cannot. |
 | **Region header validation** | `readHeader` marks every non-zero location in the bitset, checking only that it stays inside the current sector count (`instance/anvil/RegionFile.java:167-172`, `:234-239`). Overlapping entries are accepted. | Entries pointing into the header or with a zero sector count are dropped (`RegionFile#readHeader`) and `SectorAllocator.reserve` rejects an overlapping range with the conflicting sector in the message (`SectorAllocator#reserve`). | Two location entries claiming the same sectors stay undetected in Minestom until one chunk overwrites the other. Falco fails to open such a file with a message naming the sector. |
@@ -1267,11 +1280,17 @@ parallel saving and parallel loading. The other two use the same extension: the 
 what a closed loader does with further loads and saves, the concurrency test the loader under several
 threads at once, including the open-region limit and the eviction of a region file that is being read.
 
-There is no dedicated unit test for `BlockPaletteResolver` and `BiomePaletteResolver`; both are
-covered only indirectly through the integration test. `BiomePaletteResolver` accepts an injectable
-`Supplier<DynamicRegistry<Biome>>` for exactly this purpose
-([`BiomePaletteResolver(AnvilDiagnostics, Supplier)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java)),
-so a server-free test for it is possible and currently missing.
+`UnknownEntryPolicyTest` is the dedicated, server-free unit test for `BlockPaletteResolver` and
+`BiomePaletteResolver`
+([`UnknownEntryPolicyTest`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/test/java/net/onelitefeather/falco/anvil/UnknownEntryPolicyTest.java)),
+on top of the indirect coverage the integration test still gives both through a real chunk load. It
+exercises the two resolvers directly against an `UnknownEntryPolicy` — the default, a refusing one and
+one whose substitute is itself unresolvable — and pins the counting into `AnvilDiagnostics` that has to
+keep happening regardless of what the policy does with an unknown entry. The biome cases use
+`Biome.createDefaultRegistry()` rather than the biome registry of a running server
+([`BiomePaletteResolver(AnvilDiagnostics, UnknownEntryPolicy, Supplier)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/BiomePaletteResolver.java)),
+the package-private three-argument constructor that exists for exactly this: injecting both a policy
+and a registry supplier without starting a server.
 
 Run everything with:
 
