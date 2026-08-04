@@ -799,8 +799,9 @@ worth quoting on its own.</sub>
 
 This entry used to say the tables were "the largest remaining cost block by a wide margin". That was
 written before `69381af`, which took the per-section table from 31.33 µs to 8.07 µs and left
-`propagate` as the dominant stage at 31.41 µs — a change item 2 of this list records while this
-entry was not pulled along with it. The mechanism proposed below is sound; the ranking was not.
+`propagate` as the dominant stage at 31.41 µs — the two rows are in
+[Light Engine](Light-Engine), and this entry was not pulled along with them. The mechanism proposed
+below is sound; the ranking was not.
 
 `propagate` has since moved again, downwards: #28 resolves the opposite face once at class load
 instead of once per neighbour, which took the same stage under the same parameters from
@@ -857,7 +858,33 @@ table above is still exactly what that path pays. What it costs is memory on top
 the same bound of chunks but not the same size per chunk: a uniform section holds no arrays at all
 and a fully mixed one holds 8 KB, so the figure is a property of the world rather than a constant.
 
-### 1. Two things that are argued rather than tested
+### 1. The air hole is only half closed
+
+[#45](https://github.com/OneLiteFeatherNET/Falco/pull/45) named three decisions that combined to let
+a world older than snapshot 21w43a load as air with no error and no log line. It closed the
+combination of the first two — the status is looked for on the root, and a chunk without a status
+counts as generated — by refusing the pre-21w43a layout outright. **The third one stands
+unchanged**: `NbtReads.optionalList` returns `ListBinaryTag.empty()` for a missing or mistyped key
+(`NbtReads.java:162-167`), and `decodeSections` still reads `sections` through it
+(`FalcoAnvilLoader.java:1506`).
+
+So a chunk carrying `Status: minecraft:full` and **neither** `sections` **nor** `Level` passes the
+guard and reaches the caller as air. Reproduced during the review of #45 rather than argued:
+`chunksLoaded()` reports 1, while `errors()` and `chunksSkippedAsUnsupported()` report 0 and every
+block is `AIR`.
+
+This is a different defect from the one #45 fixed, and the two are worth keeping apart. #45 is about
+a world in an *old* format; this is a truncated or damaged chunk in the *current* one. It is
+pre-existing, #45 does not worsen it, and nothing in the code, the README or the wiki claims it is
+closed. What makes it consequential anyway is the failure mode both share: the caller is handed a
+chunk that looks generated, and a save can then write that emptiness back.
+
+The fix is not obviously "make `optionalList` throw" — the method exists precisely so that an absent
+optional key is not an error, and other callers depend on that. The decision is where the
+distinction belongs: a chunk claiming `minecraft:full` while carrying no sections is contradictory in
+a way that an absent optional key generally is not.
+
+### 2. Two things that are argued rather than tested
 
 - **Stale header entries.** `locations` and `timestamps` are `AtomicIntegerArray` now, so a reader
   cannot see a stale `0` and turn a present chunk into a regenerated one. That is ruled out by
@@ -867,8 +894,23 @@ and a fully mixed one holds 8 KB, so the figure is a property of the world rathe
   a handle in use by a thread stays open beyond it for the duration of that access. Deliberate, and
   documented at the field, but it means the limit is a cache size and not a resource guarantee.
 
-### 2. Smaller items
+### 3. Smaller items
 
+- **The version floor rests on an unverified span.** [#45](https://github.com/OneLiteFeatherNET/Falco/pull/45)
+  sets the floor at DataVersion 2844, the snapshot 21w43a that moved `sections` onto the root, and
+  that boundary is belied by `minecraft.wiki/w/Java_Edition_21w43a`. What could **not** be
+  established is whether further decoder-relevant format changes lie between 2844 and the 1.18
+  release at 2860 — the wiki marks its chunk-format history incomplete for exactly that stretch. The
+  loader therefore accepts worlds from 2844 upwards and reads them with the current schema; it has
+  no data fixer, so a world in that span is accepted on the strength of a gap in the sources rather
+  than on evidence. The layout check catches the pre-21w43a shape regardless, so a wrong floor
+  misleads a message rather than changing behaviour.
+- **A mistyped `DataVersion` is labelled `-1` in the diagnostics breakdown.**
+  `NbtReads.optionalInteger` cannot distinguish "absent" from "wrong tag type" and returns its
+  sentinel for both. `requireReadableVersion` makes the distinction itself for the *decision* — a
+  missing version loads, a mistyped one is refused — and the exception message names the two cases
+  apart, but `unsupportedChunkVersions()` records the mistyped chunk under `"-1"`, where a genuine
+  `DataVersion` of `-1` would also land. Both are correctly refused; only the label is imprecise.
 - **`FalcoChunk#tick` walks its tickable map without a lock**, and `Int2ObjectOpenHashMap` is not
   thread-safe: a concurrent `setBlock` that rehashes the map while the tick thread walks it can yield
   garbage or spin. Inherited rather than introduced — `DynamicChunk` has the identical race with its
