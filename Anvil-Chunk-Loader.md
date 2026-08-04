@@ -254,6 +254,72 @@ of air, silently, and a save could then write that air back over the original da
 load instead. A server that has been pointing this loader at a pre-`21w43a` world will see it start
 throwing where it previously — incorrectly — succeeded.
 
+### Replaceable policies
+
+The guard above and the unknown-block/unknown-biome substitution described under
+[Comparison with the built-in AnvilLoader](#comparison-with-the-built-in-anvilloader) are not fixed
+behaviour. Both are policies — plain interfaces the loader consults — discoverable through the
+platform `ServiceLoader` or settable directly on the builder:
+
+* [`ChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkVersionPolicy.java)
+  decides whether a chunk is readable at all:
+  `void check(CompoundBinaryTag data, int minimumDataVersion) throws ChunkDataException`. The shipped
+  [`DefaultChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultChunkVersionPolicy.java)
+  is the layout-then-version check described above, moved into this type rather than rewritten. A
+  policy only decides and throws; it does not count or log — `FalcoAnvilLoader#checkVersion` still
+  does both, so every diagnostic of a load stays in one place regardless of which policy ran.
+* [`UnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/UnknownEntryPolicy.java)
+  decides what an unknown palette entry becomes: `String onUnknownBlock(String name,
+  @Nullable CompoundBinaryTag properties)` and `String onUnknownBiome(String name)`, each returning a
+  replacement *name* (not an id — the resolver that consults the policy already owns the registry
+  lookup that turns a name into one) or throwing `AnvilChunkException` if the chunk should fail
+  instead of carrying a substitute. `BlockPaletteResolver#toId` and `BiomePaletteResolver#toId`
+  consult it exactly where they used to hard-code the substitution, and keep reporting the name to
+  `AnvilDiagnostics` and the log regardless of what the policy does with it. The policy is not asked
+  twice: if the name it returns is itself unknown, the resolver throws `IllegalStateException` rather
+  than risk a loop. The shipped
+  [`DefaultUnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultUnknownEntryPolicy.java)
+  always returns `"minecraft:air"` and `"minecraft:plains"` — byte-for-byte the values
+  `BlockPaletteResolver` and `BiomePaletteResolver` hard-coded before this policy existed.
+
+Each policy has two builder slots on `FalcoAnvilLoader.Builder`: an explicit instance
+(`versionPolicy(ChunkVersionPolicy)`, `unknownEntryPolicy(UnknownEntryPolicy)`) or classpath discovery
+(`discoverVersionPolicy()`, `discoverUnknownEntryPolicy()`). `FalcoAnvilLoader.builder()` defaults to
+discovery for both, which is what keeps a loader built through the two-argument constructor behaving
+the way it always did. `versionPolicy(null)` is the one way to leave the version policy unset — see
+below; `unknownEntryPolicy(null)` is not the equivalent for the other policy, because a resolver
+always needs an id to keep decoding, so it falls back to `DefaultUnknownEntryPolicy` instead.
+
+Resolution — implemented in
+[`ServiceResolution`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ServiceResolution.java)
+and shared by both policies — follows three rules:
+
+1. **The shipped default steps aside for a single foreign provider.** `falco-anvil` registers its own
+   `DefaultChunkVersionPolicy` and `DefaultUnknownEntryPolicy` in its own `META-INF/services`, so a
+   third party registering one provider of its own would otherwise always find two candidates and
+   always hit the next rule. **Two *foreign* providers throw**, naming both classes, so a caller
+   cannot end up with a policy nobody explicitly chose.
+2. **The builder slot and discovery are mutually exclusive.** Setting both throws
+   `IllegalStateException`. Calling `versionPolicy(...)`/`unknownEntryPolicy(...)` always turns
+   discovery off for that policy, whatever value is passed — including `null` — so an explicit
+   decision always wins over the classpath when only it is used.
+3. **Discovery loads with the service's own classloader, not the thread context classloader.** Under
+   CloudNet, extension or plugin classloaders the context loader may not see the `falco-anvil` jar at
+   all; discovery would then find nothing and silently put the pre-`21w43a` air chunk back — the exact
+   failure mode this guard exists to end.
+
+Resolution happens once, when the loader is built, not per chunk.
+
+**The guard is fully optional, and losing it has a cost.** `falco-anvil` ships
+`DefaultChunkVersionPolicy` as its own registered provider, so a normal dependency on the module has
+the guard by default — losing it takes an exclusion somebody writes, not a classpath that happens to
+be empty. But nothing stops a caller from removing it, either through that exclusion or through
+`versionPolicy(null)`, and the consequence is exactly what it was before this guard existed: **a
+loader with no guard provider reads a pre-`21w43a` world as air again, with no error and no log
+line.** The opening log line of the loader (see [Logging](#logging)) reports which version policy was
+resolved, or the word `none`, for exactly this reason — without it, losing the guard would be as
+invisible as the world it stops reading correctly.
+
 ## Architecture
 
 ### The three-stage pipeline
