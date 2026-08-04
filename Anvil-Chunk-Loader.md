@@ -172,6 +172,87 @@ constructs either loader from the same world description, and
 [`DemoServer`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-demo/src/main/java/net/onelitefeather/falco/demo/DemoServer.java)
 hands the result to `createInstanceContainer`.
 
+### The version floor
+
+Before Minecraft snapshot `21w43a`, a chunk's data sits inside a `Level` compound. From that
+snapshot on it sits directly on the root compound, under the key `sections`
+([`FalcoAnvilLoader.SECTIONS_KEY`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)).
+`FalcoAnvilLoader` only ever reads `sections` from the root. Before this guard existed, pointing it
+at an older world found nothing there:
+[`NbtReads.optionalList`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/NbtReads.java)
+returns an empty list for an absent key instead of failing, so every such chunk decoded to nothing
+but air — no error, no log line — and a save then wrote that empty chunk over the real one.
+
+`requireReadableVersion` closes that gap
+([`FalcoAnvilLoader#requireReadableVersion`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java))
+and runs on every load, right after the raw compound is parsed and before anything is decoded from
+it. It draws the line two independent ways:
+
+1. **Layout.** A root compound that carries no `sections` but does carry a `Level` compound is the
+   pre-`21w43a` shape, and is refused outright — regardless of what `DataVersion` says, or whether
+   it says anything at all.
+2. **Version.** Once the layout is the current one, the stored `DataVersion` has to be at or above
+   `minimumDataVersion`. The default,
+   [`FalcoAnvilLoader.DEFAULT_MINIMUM_DATA_VERSION`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)
+   (`2844`), is the data version of `21w43a` itself — the snapshot the layout check above is keyed
+   on, so the two lines agree on where the boundary is.
+
+The version check treats an absent `DataVersion` and a broken one differently, on purpose:
+
+* **Missing is not refused.** A tool that writes `sections` on the root but never learned to stamp a
+  `DataVersion` is not rejected for that omission; refusing it would make a whole category of
+  externally-written worlds unreadable for a reason unconnected to the layout this guard actually
+  checks. (Falco's own save path always stamps one — see `dataVersion(int)` below — this case is
+  about worlds written by something else.)
+* **Wrong type or negative is refused.** Both are a value somebody actually wrote, and neither
+  describes a version this loader can trust, so both are treated as a version below the floor rather
+  than as "nothing was written". `NbtReads.optionalInteger` cannot tell "wrong type" apart from
+  "absent" by itself — both fall back to the same default — so `requireReadableVersion` checks
+  presence itself first. A negative value needs no separate branch at all: it simply fails the same
+  `version >= minimumDataVersion` comparison every other version is checked against.
+* **Present, valid and below the floor is refused**, whatever the number actually is.
+
+`minimumDataVersion(int)` is the builder slot for the floor above, and it is deliberately kept apart
+from `dataVersion(int)`, the *write* side that stamps a version into every chunk this loader saves:
+one is what a load has to clear, the other is what a save claims, and the two have no relationship to
+each other that the API should imply by sharing a name.
+
+```java
+FalcoAnvilLoader loader = FalcoAnvilLoader.builder()
+        .minimumDataVersion(FalcoAnvilLoader.DEFAULT_MINIMUM_DATA_VERSION)  // read: reject below this
+        .dataVersion(4189)                                                  // write: stamp this
+        .build(Path.of("worlds", "lobby"), dimension);
+```
+
+A refused chunk fails exactly like every other unreadable chunk described under
+[Error handling and world consistency](#error-handling-and-world-consistency): `loadChunk` throws
+`AnvilChunkException` instead of returning `null`. Its cause is a `ChunkDataException` whose
+`reason()` is the new
+[`ChunkDataException.Reason.UNSUPPORTED_CHUNK_VERSION`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkDataException.java).
+Nothing is converted or migrated — a refused chunk is exactly as unreadable as it was before this
+guard existed; the loader now says so instead of quietly handing back air.
+
+[`AnvilDiagnostics#reportUnsupportedChunkVersion(String)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)
+throttles the log line per distinct stored version, the same way every other diagnostic in the class
+does, and counts every occurrence whether or not it was logged. A chunk with no stored `DataVersion`
+at all is filed under
+[`AnvilDiagnostics.UNKNOWN_DATA_VERSION`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)
+(`"<none>"`) rather than under a literal `"-1"`, because the two describe different worlds: one never
+had a version stamped, the other had one stamped and rejected. But an absent `DataVersion` on a
+current-layout chunk is accepted, as above — so `UNKNOWN_DATA_VERSION` only appears in this breakdown
+for the layout case, where it is refused for a reason that has nothing to do with the version being
+absent.
+[`AnvilDiagnostics#unsupportedChunkVersions()`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)
+returns the breakdown by that string, sorted by key;
+[`AnvilDiagnostics#chunksSkippedAsUnsupported()`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)
+returns the total across every version, alongside `chunksSkippedAsPartial()` and the other counters
+this class already exposed.
+
+**This is a behaviour change from earlier releases.** A world below the floor used to load as a chunk
+of air, silently, and a save could then write that air back over the original data. It now fails the
+load instead. A server that has been pointing this loader at a pre-`21w43a` world will see it start
+throwing where it previously — incorrectly — succeeded.
+
 ## Architecture
 
 ### The three-stage pipeline
@@ -850,9 +931,11 @@ Stated plainly, because each of these is a reason to keep using another loader o
 * **No DataFixer and no DataVersion migration.** `MinecraftServer.DATA_VERSION` is written into
   every saved chunk ([`FalcoAnvilLoader.dataVersion`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
   written by [`FalcoAnvilLoader#snapshot`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java)),
-  but the stored `DataVersion` of a chunk being read is never inspected. Data from an older world
-  version is interpreted with the current schema. Convert worlds with the vanilla client or
-  another tool first.
+  and the stored `DataVersion` of a chunk being read is now inspected — but only far enough to
+  reject one below the floor described in [The version floor](#the-version-floor). A chunk that
+  clears the floor is read with the current schema regardless of how old its `DataVersion` actually
+  is; nothing here runs a DataFixer or reinterprets older data under its own schema. Convert worlds
+  with the vanilla client or another tool first.
 * **No LZ4 (compression type 4) and no custom compression (type 127).** `ChunkCompression.fromId`
   accepts gzip (1), zlib (2) and uncompressed (3), with the external bit `0x80` masked off; every
   other id raises `The compression scheme <id> is not supported. Only gzip (1), zlib (2) and none (3)
