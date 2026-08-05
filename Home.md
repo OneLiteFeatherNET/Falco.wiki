@@ -15,6 +15,9 @@ documentation that used to live in the repository as Markdown files.
 - [Light Engine](Light-Engine) — the engine, its guarantees and its limits.
 - [Instances and Chunks](Instances-And-Chunks) — the instance that unloads what it loaded, the chunk
   that allocates its sections on demand, and the shared instance that keeps its settings to itself.
+- [World Migration](World-Migration) — how a world older than the running server is lifted to it
+  instead of quietly losing the blocks that were renamed since, the three modes this costs, and the
+  backup that cannot be switched off.
 
 The runnable examples are in [Anvil Chunk Loader](Anvil-Chunk-Loader#usage),
 [Light Engine](Light-Engine#usage) and [Instances and Chunks](Instances-And-Chunks#usage), all under

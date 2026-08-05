@@ -266,17 +266,36 @@ falco-anvil/          net.onelitefeather.falco.anvil
                       RegionConstants, SectorAllocator, BitPacker, ChunkCompression,
                       RegionFile, NbtReads, PaletteData, PaletteEntryResolver, SectionCodec,
                       BlockPaletteResolver, BiomePaletteResolver, AnvilDiagnostics,
-                      FalcoAnvilLoader, AnvilChunkException
+                      FalcoAnvilLoader, ChunkLocation, ServiceResolution,
+                      AnvilFault, AnvilChunkException, AnvilFormatException,
+                      ChunkDataException, RegionFormatException,
+                      ChunkVersionPolicy, DefaultChunkVersionPolicy,
+                      UnknownEntryPolicy, DefaultUnknownEntryPolicy,
+                      ChunkMigrationMode, ChunkMigrator
 
 falco-light/          net.onelitefeather.falco.light
                       LightNibbles, BlockFace, BlockLightSource, SectionOpacity,
                       LightPropagator, ChunkLightPropagator, ChunkLightState,
                       ChunkLightService, MinestomBlockLightSource,
                       ChunkArea, ChunkLightArea, ChunkLightScheduler,
-                      FalcoLightingChunk, LightUpdateAware
+                      FalcoLightingChunk, LightUpdateAware, ChunkLightListener
 
 falco-instance/       net.onelitefeather.falco.instance
-                      FalcoInstance, FalcoChunk, FalcoInstanceException
+                      FalcoInstance, FalcoChunk, FalcoSharedInstance,
+                      FalcoInstanceException, ChunkRegistry, ChunkGeneration,
+                      ChunkPersistence, ChunkViewerCache, ChunkLifecycle,
+                      ChunkLifecycleEvent, ChunkLifecycleListener,
+                      BlockStorage, BlockWriter, SectionBlockStorage,
+                      LazySectionBlockStorage, PaletteCompaction
+
+falco-migration/      net.onelitefeather.falco.migration
+                      ChunkMigration, MigrationStep, MigrationContext,
+                      MigrationException, BlockState, BlockStateRule, BlockStateRules,
+                      LegacyBitReader, WorldLayout, FalcoChunkMigrator
+                      ...steps: NormaliseBitPacking, CountEntities, UnfoldLevel,
+                      RebuildBiomes, SettleYRange, NamespaceStatus,
+                      TranslateBlockStates, TranslateBlockEntities,
+                      DiscardHeightmapsAndLight
 
 falco-benchmarks/     not published. Holds every benchmark, because ScalingBenchmark measures
                       both modules in one run and BenchmarkConstants / SectionStates are used
@@ -289,9 +308,17 @@ falco-demo/           not published. A runnable comparison of the two loaders on
                       stays the place where a number becomes evidence.
 ```
 
-The three published modules are listed type by type above, and the lists are the *Types* column of
-[What is in the branch](#what-is-in-the-branch) enumerated: 14 for `falco-anvil`, 14 for
-`falco-light`, 3 for `falco-instance`. Counting the names is the check.
+The four published modules that carry sources are listed type by type above, and the lists are the
+*Types* column of [What is in the branch](#what-is-in-the-branch) enumerated: 26 for `falco-anvil`,
+15 for `falco-light`, 16 for `falco-instance`, 19 for `falco-migration`. Counting the names is the
+check.
+
+`falco-migration` is the only one that depends on another of them — it reads `falco-anvil`'s
+exception types and implements its `ChunkMigrator`. That is why it sits outside `ModuleBoundaryTest`'s
+`PUBLISHED` set, which asserts that the modules in it do not know each other, and has its own
+`MigrationBoundaryTest` instead. **The other rules of `ModuleBoundaryTest` therefore do not reach it**
+— a gap that has not been closed and is worth knowing when reading
+[Architecture Rules](Architecture-Rules).
 
 Each module's `src/test/java` mirrors its own package; `*ConcurrencyTest` are the stress tests, and
 `LightEngineEquivalenceTest` pins the byte identity with Minestom. `falco-light` depends on
@@ -365,38 +392,39 @@ the only published form of those runs — see
 
 | Module | Types | Tests | What it does |
 | --- | ---: | ---: | --- |
-| `falco-anvil` | 14 | 13 classes, 178 tests | Reads and writes Anvil region files, replacing `AnvilLoader` |
-| `falco-light` | 14 | 19 classes, 189 tests | Computes block light and sky light for a chunk, and keeps it current on its own |
-| `falco-instance` | 3 | 5 classes, 36 tests | An `Instance` and its `Chunk`, with a lifecycle that runs for a foreign instance |
-| `falco-demo` | 17 | 14 classes, count not reproducible — see below | Not published. A runnable comparison of the two loaders on a world the user supplies |
-| `falco-benchmarks` | 25 files | — | Not published. Benchmarks, in their own source set, never run during a build |
-| `falco-bom` | — | — | Not published as code. A Maven BOM whose constraints pin the three published modules to one version |
+| Module | Types | Tests | What it does |
+| --- | ---: | ---: | --- |
+| `falco-anvil` | 26 | 22 classes, 276 tests | Reads and writes Anvil region files, replacing `AnvilLoader` |
+| `falco-light` | 15 | 22 classes, 223 tests | Computes block light and sky light for a chunk, and keeps it current on its own |
+| `falco-instance` | 16 | 29 classes, 259 tests | An `Instance` and its `Chunk`, with a lifecycle that runs for a foreign instance |
+| `falco-migration` | 19 | 8 classes, 79 tests | Lifts a stored chunk from the version that wrote it to the one the server runs — see [World Migration](World-Migration) |
+| `falco-demo` | 19 | 18 classes, 167 tests | Not published. A runnable comparison of the two loaders on a world the user supplies |
+| `falco-archunit` | — | 7 classes, 48 tests | Not published, and holds no sources of its own. The architecture rules, which see the other modules only as compiled classes |
+| `falco-benchmarks` | 35 files | — | Not published. Benchmarks, in their own source set, never run during a build |
+| `falco-bom` | — | — | Not published as code. A Maven BOM whose constraints pin the published modules to one version |
 
-**The totals, added up here so that nobody has to.** The three published modules hold **31 types**
-(14 + 14 + 3) and, with `falco-demo`, **48**; `falco-benchmarks` is not added to that, because its
-cell counts files in a separate source set rather than types. Test classes add to **51** across the
-four modules with tests (13 + 19 + 5 + 14). **Executed tests add to 403 for the three published
-modules** (178 + 189 + 36). **No suite-wide test total is stated**, because the `falco-demo` cell is
-not reproducible at `ca79507` — the three columns that are reproducible are the only ones that go
-into a sum.
+**The totals, added up here so that nobody has to.** The four published modules that carry sources
+hold **76 types** (26 + 15 + 16 + 19) and, with `falco-demo`, **95**; `falco-benchmarks` is not added
+to that, because its cell counts files in a separate source set rather than types. Test classes add
+to **106** across the six modules with tests (22 + 22 + 29 + 8 + 18 + 7). **Executed tests add to 837
+for the four published modules** (276 + 223 + 259 + 79), and to **1052** across everything that runs,
+once `falco-demo`'s 167 and `falco-archunit`'s 48 are included.
 
-**What was re-checked at `ca79507` and what was not.** The *Types* column, the *files* count and the
-test-class counts were re-derived from the tree at that commit and match the table exactly. The
-executed-test counts were not: they come from a build whose commit was not recorded, and what the
-tree declares at `ca79507` is 149 `@Test` plus 9 `@ParameterizedTest` members in `falco-anvil`,
-187 + 1 in `falco-light`, 36 + 0 in `falco-instance` and 139 + 0 in `falco-demo`. The first three
-are consistent with 178 / 189 / 36 once the parameterised methods expand; the fourth is not
-consistent with anything published, which is why that cell says so instead of carrying a number.
+**Every column above was re-derived at `cbd74ccb`** (the 2.1.0 release), from one tree and one test
+run, which the previous version of this table could not say: its executed-test counts came from a
+build whose commit was not recorded, and its `falco-demo` cell carried no number at all because
+nothing reproduced it. Both gaps are closed — the demo's 167 tests are counted the same way as every
+other cell.
 
 **How to reproduce these counts.** The *Types* and *files* columns are `find <module>/src/main -name
-'*.java' ! -name 'package-info.java' | wc -l`, counted at `ca79507` — a working tree with
-uncommitted files will differ — and for `falco-benchmarks` the figure counts every file of
-`src/jmh/java`, the three `package-info.java` included. The *Tests* column is a test-class count and
-an executed-test count: `./gradlew test`, then count the `testcase` elements of
+'*.java' ! -name 'package-info.java' | wc -l` — a working tree with uncommitted files will differ —
+and for `falco-benchmarks` the figure counts every file of `src/jmh/java`, its `package-info.java`
+files included. The *Tests* column is a test-class count and an executed-test count: `./gradlew test
+--rerun-tasks`, then count the result files and the `testcase` elements inside them under
 `<module>/build/test-results/test/*.xml`. A `@ParameterizedTest` contributes one class member and
-several executed tests, so the two numbers do not have to agree. **Counting the test files instead
-gives 14 for `falco-anvil`, not 13**: `FileTestBase` is a shared fixture holding no test method, and
-the class count is of classes that produce test results.
+several executed tests, so the two numbers do not have to agree. **The class count is of classes that
+produced results, not of `*Test.java` files**, and the two differ: `falco-anvil` has 22 of each here,
+but a shared fixture such as `FileTestBase` holds no test method and produces no result file.
 
 <!-- TODO(maintainer): the executed-test counts are from a `./gradlew build` whose commit was not
      recorded, and the falco-demo figure no longer matches the tree. At ca79507 the modules declare
@@ -756,6 +784,18 @@ closed by building what it proposed, though not in the shape it proposed:
   would have bought a fraction of a rebuild at the price of a second index. The entry below is kept
   in full because the measurement in it is what said the mechanism was worth building at all.
 
+A fifth left it on 2026-08-05, and it too was closed by building what it proposed — but the entry
+had left one question open, and the answer turned out to be narrower than the entry implied:
+
+- *The air hole is only half closed* ([#49](https://github.com/OneLiteFeatherNET/Falco/pull/49)). The
+  entry ended on "the decision is where the distinction belongs", and the first attempt put it in the
+  wrong place: refusing any full chunk without a `sections` list broke two existing tests, which
+  assert that `versionPolicy(null)` means the pre-1.18 check does not run. The entry's own wording
+  already had the boundary right — **neither** `sections` **nor** `Level` — and a chunk carrying
+  `Level` stays the version policy's business, so a caller who switched that policy off keeps the
+  behaviour they asked for. The entry is kept below in full, because the reproduction in it is what
+  made the defect actionable.
+
 ### Resolved in #34: the opacity tables are rebuilt on every pass
 
 *The entry as it stood is kept unchanged down to* **What was built** *— the measurement in it is
@@ -858,7 +898,11 @@ table above is still exactly what that path pays. What it costs is memory on top
 the same bound of chunks but not the same size per chunk: a uniform section holds no arrays at all
 and a fully mixed one holds 8 KB, so the figure is a property of the world rather than a constant.
 
-### 1. The air hole is only half closed
+### Resolved in #49: the air hole is only half closed
+
+*The entry as it stood is kept unchanged down to* **What was built** *— the reproduction in it is
+what made the defect actionable, and it still describes what the loader did before #49. Read "**The
+third one stands unchanged**" below as the state at the time the entry was written.*
 
 [#45](https://github.com/OneLiteFeatherNET/Falco/pull/45) named three decisions that combined to let
 a world older than snapshot 21w43a load as air with no error and no log line. It closed the
@@ -884,7 +928,32 @@ optional key is not an error, and other callers depend on that. The decision is 
 distinction belongs: a chunk claiming `minecraft:full` while carrying no sections is contradictory in
 a way that an absent optional key generally is not.
 
-### 2. Two things that are argued rather than tested
+**What was built.** `FalcoAnvilLoader#requireSections`, run after the status check and before
+anything is decoded. `optionalList` is untouched: it cannot know what its caller considers required,
+and the contradiction is only visible where the status has already been read.
+
+The entry left open where the distinction belongs, and the first attempt answered too broadly.
+Refusing *any* full chunk without a `sections` list broke `testWithoutAnyPolicyALegacyChunkIsNotChecked`
+and `testAPolicyThatAllowsEverythingLetsALegacyChunkThrough` — two tests that assert
+`versionPolicy(null)` means the pre-1.18 check does not run. That is a documented promise, and taking
+it back silently would have been a second defect of the same kind as the first. The entry's own
+wording already had the boundary: **neither** `sections` **nor** `Level`. A chunk carrying `Level` is
+the old layout and stays the version policy's business; a chunk carrying neither is a truncated
+current one, and only that is refused, with
+`ChunkDataException.Reason.MISSING_OR_MISTYPED_KEY`.
+
+Two further boundaries fell out of it. An honestly unfinished chunk carries no sections either, and
+for it that is the normal state of a world edge — so it stays a skip, which is also why this check
+cannot live in the version policy, which runs before the status is known. And an empty `sections`
+list is accepted: an empty list is a statement that this chunk has none, while an absent key is the
+absence of a statement, and refusing the empty list would reject legitimately empty chunks written by
+other tools.
+
+The tests assert the counters as well as the exception. The defect's signature was a chunk that
+counts as loaded while holding nothing, so a fix that threw and still counted it would have left the
+misleading half of the report standing.
+
+### 1. Two things that are argued rather than tested
 
 - **Stale header entries.** `locations` and `timestamps` are `AtomicIntegerArray` now, so a reader
   cannot see a stale `0` and turn a present chunk into a regenerated one. That is ruled out by
@@ -894,7 +963,7 @@ a way that an absent optional key generally is not.
   a handle in use by a thread stays open beyond it for the duration of that access. Deliberate, and
   documented at the field, but it means the limit is a cache size and not a resource guarantee.
 
-### 3. Smaller items
+### 2. Smaller items
 
 - **The version floor rests on an unverified span.** [#45](https://github.com/OneLiteFeatherNET/Falco/pull/45)
   sets the floor at DataVersion 2844, the snapshot 21w43a that moved `sections` onto the root, and

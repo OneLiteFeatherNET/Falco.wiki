@@ -5,7 +5,7 @@ call it is in [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-
 [repository README](https://github.com/OneLiteFeatherNET/Falco#readme) has a five-step quick start
 that gets a server serving a stored world.
 
-All three modules are published to the OneLiteFeather Reposilite, which serves them without
+All four modules are published to the OneLiteFeather Reposilite, which serves them without
 authentication. Nothing here needs credentials — only building Falco itself does, which is
 [Building from source](#building-from-source) at the bottom.
 
@@ -26,9 +26,12 @@ repositories {
 }
 
 dependencies {
-    implementation("net.onelitefeather:falco-anvil:1.0.0")
-    implementation("net.onelitefeather:falco-light:1.0.0")
-    implementation("net.onelitefeather:falco-instance:1.0.0")
+    implementation("net.onelitefeather:falco-anvil:2.1.0")
+    implementation("net.onelitefeather:falco-light:2.1.0")
+    implementation("net.onelitefeather:falco-instance:2.1.0")
+
+    // Only if you need to load worlds older than the server you run.
+    implementation("net.onelitefeather:falco-migration:2.1.0")
 
     // Minestom is compileOnly in Falco, so it does not arrive with these artefacts.
     // Falco declares no version for it, on purpose. You pick it.
@@ -41,20 +44,21 @@ than under Falco's. The reasoning is in [Dependency Management](Dependency-Manag
 
 ## The BOM
 
-There is a fourth artefact, `falco-bom`, whose only content is a version for each of the three
+There is a fifth artefact, `falco-bom`, whose only content is a version for each of the four
 above. Imported as a platform it makes that version a single line, so the modules cannot drift apart
 into a combination nobody tested — they are built and released together, and the BOM is what says so
 to a build that consumes them:
 
 ```kotlin
 dependencies {
-    implementation(platform("net.onelitefeather:falco-bom:1.0.0"))
+    implementation(platform("net.onelitefeather:falco-bom:2.1.0"))
 
     // No versions here — the platform above carries them. Take only the modules you need; a
     // platform constrains a version for each, it does not pull in one you did not declare.
     implementation("net.onelitefeather:falco-anvil")
     implementation("net.onelitefeather:falco-light")
     implementation("net.onelitefeather:falco-instance")
+    implementation("net.onelitefeather:falco-migration")
 }
 ```
 

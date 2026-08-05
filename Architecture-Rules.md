@@ -52,16 +52,25 @@ that is a decision deliberately not taken rather than an oversight.
 
 ## The rules
 
-39 `@ArchTest` fields in five classes, under
+48 `@ArchTest` fields in seven classes, under
 `falco-archunit/src/test/java/net/onelitefeather/falco/architecture/`.
 
 | Class | Rules | What it pins |
 | --- | ---: | --- |
-| `ModuleBoundaryTest` | 7 | The three published modules do not know each other; they use only the declared third-party libraries; no published module touches the Minestom implementation it replaces; the measuring path of the demo knows only the interface both sides share; SLF4J appears in no public signature |
+| `ModuleBoundaryTest` | 8 | `falco-anvil`, `falco-light` and `falco-instance` do not know each other; they use only the declared third-party libraries; no published module touches the Minestom implementation it replaces; the measuring path of the demo knows only the interface both sides share; SLF4J appears in no public signature |
 | `PublicApiTest` | 6 | `@ApiStatus.Experimental` on every public type; `@NotNullByDefault` on the package; no unreachable types in public signatures; visible fields are immutable constants; public classes are final unless forced open; utility classes hide their constructor |
 | `ForeignCouplingTest` | 10 | The light core and the byte layer know no Minestom, no NBT and no file; the registry is queried only in the named adapters; Falco does not implement Minestom's `Light`; only `ChunkLightService` writes into it |
-| `ErrorHandlingTest` | 8 | Own exceptions are public, unchecked and carry a cause; no generic throwables; one `ExceptionManager` boundary per module; only the demo owns the console and `System.exit`; loggers are `private static final` and SLF4J only |
+| `ErrorHandlingTest` | 11 | Own exceptions are public, unchecked and carry a cause; checked faults stay inside the hierarchy and are translated at exactly one point; no generic throwables, and the format classes throw no bare `IOException`; one `ExceptionManager` boundary per module; no JVM shutdown in a library; only the demo owns the console; loggers are `private static final` and SLF4J only |
 | `ConcurrencyTest` | 8 | No mutable static field; virtual threads only, and bounded by a semaphore; no `ThreadLocal`; no publicly reachable monitor; shared state is safely published |
+| `ForeignWritePathTest` | 4 | The container's write path stays private and synchronised and has exactly four entry points; a view hands its writes to the container; Falco overrides no block write |
+| `MigrationBoundaryTest` | 1 | `falco-migration` knows no Minestom — a world has to be convertible before anything boots |
+
+**`falco-migration` sits outside `ModuleBoundaryTest`'s `PUBLISHED` set on purpose.** That set asserts
+that the modules in it do not know each other, and `falco-migration` *does* know `falco-anvil`: it
+reads its exception types and implements its `ChunkMigrator`, which is what lets a loader migrate the
+chunks it reads (see [World Migration](World-Migration)). It therefore has the separate class above.
+The consequence is worth stating plainly: **the other rules of `ModuleBoundaryTest` do not reach it
+either** — that is a gap rather than a decision, and it has not been closed.
 
 Each rule carries its reason in its own Javadoc, with the file and line the reason rests on.
 

@@ -39,7 +39,7 @@ not an API reference, which is what the Javadoc is for.
 > `@ApiStatus.Experimental`. Signatures, class layout and behaviour may still change in a minor
 > release. Do not rely on it in code you cannot adapt.
 
-The annotation is present on all twenty-two public types of the package —
+The annotation is present on all twenty-four public types of the package —
 [`FalcoAnvilLoader`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java),
 [`RegionFile`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java),
 [`RegionConstants`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionConstants.java),
@@ -60,10 +60,12 @@ The annotation is present on all twenty-two public types of the package —
 [`RegionFormatException`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFormatException.java),
 [`ChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkVersionPolicy.java),
 [`DefaultChunkVersionPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultChunkVersionPolicy.java),
-[`UnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/UnknownEntryPolicy.java) and
-[`DefaultUnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultUnknownEntryPolicy.java).
+[`UnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/UnknownEntryPolicy.java),
+[`DefaultUnknownEntryPolicy`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/DefaultUnknownEntryPolicy.java),
+[`ChunkMigrationMode`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkMigrationMode.java) and
+[`ChunkMigrator`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkMigrator.java).
 (The package-private `SectorAllocator` and `ServiceResolution` carry no annotation and are not among
-the twenty-two.)
+the twenty-four.)
 
 **Opt-in only.** Nothing switches to this loader by itself. A server keeps using whatever loader it
 uses today until it constructs a `FalcoAnvilLoader` explicitly.
@@ -242,8 +244,13 @@ A refused chunk fails exactly like every other unreadable chunk described under
 `AnvilChunkException` instead of returning `null`. Its cause is a `ChunkDataException` whose
 `reason()` is the new
 [`ChunkDataException.Reason.UNSUPPORTED_CHUNK_VERSION`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkDataException.java).
-Nothing is converted or migrated — a refused chunk is exactly as unreadable as it was before this
-guard existed; the loader now says so instead of quietly handing back air.
+The guard itself converts nothing: a chunk it refuses is exactly as unreadable as it was before the
+guard existed, and the loader now says so instead of quietly handing back air. **A loader can be
+asked to migrate such a chunk rather than refuse it** — see [World Migration](World-Migration).
+Migration runs *before* this guard for that reason, since lifting a chunk over the floor is what
+turns it into one the guard accepts; the other order would reject every world worth rescuing. Without
+a migration mode selected, nothing of the sort happens and this paragraph describes the whole
+behaviour.
 
 [`AnvilDiagnostics#reportUnsupportedChunkVersion(String)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/AnvilDiagnostics.java)
 throttles the log line per distinct stored version, the same way every other diagnostic in the class
@@ -265,6 +272,35 @@ this class already exposed.
 of air, silently, and a save could then write that air back over the original data. It now fails the
 load instead. A server that has been pointing this loader at a pre-`21w43a` world will see it start
 throwing where it previously — incorrectly — succeeded.
+
+#### The truncated chunk in the current layout
+
+The guard above covers a world in an *old* format. A chunk in the **current** one could reach the
+caller as air by a second route, closed separately in
+[#49](https://github.com/OneLiteFeatherNET/Falco/pull/49): one carrying `Status: minecraft:full` and
+**neither** `sections` **nor** `Level` has nothing for the guard to object to — current layout,
+current `DataVersion` — and the status check waves it through. `NbtReads.optionalList` answers the
+absent key with an empty list, nothing is decoded from it, and the caller receives a chunk of air
+that reports itself as loaded: `chunksLoaded()` is 1 and `errors()` is 0.
+
+Such a chunk is now refused with
+[`ChunkDataException.Reason.MISSING_OR_MISTYPED_KEY`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkDataException.java).
+Three boundaries are deliberate:
+
+- **It runs after the status check, not in the version policy.** A chunk that is honestly unfinished
+  carries no `sections` either, and for it that is the normal state of a world edge rather than a
+  contradiction. Only a chunk claiming to be complete has to prove it; an unfinished one stays a
+  skip.
+- **A chunk carrying `Level` is left to the version policy.** That is the pre-1.18 layout and a
+  different failure, and a caller who passed `versionPolicy(null)` asked for that check not to run —
+  a promise this must not quietly take back.
+- **An empty `sections` list is accepted.** An empty list is a statement that this chunk has none;
+  an absent key is the absence of a statement. Refusing the empty list would reject legitimately
+  empty chunks written by other tools, a far larger decision than this defect calls for.
+
+The check does not live in `NbtReads.optionalList` itself. That method exists precisely so an absent
+optional key is not an error, other callers depend on it, and it cannot know what its caller
+considers required.
 
 ### Replaceable policies
 
@@ -321,6 +357,16 @@ and shared by both policies — follows three rules:
    failure mode this guard exists to end.
 
 Resolution happens once, when the loader is built, not per chunk.
+
+There is a third service of the same shape,
+[`ChunkMigrator`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkMigrator.java),
+which *translates* a chunk an older version wrote rather than deciding what to do about it. It
+differs from these two in one respect: it is not consulted at all unless a caller selects a
+`ChunkMigrationMode`, and selecting one turns discovery on by itself instead of requiring a second
+call — a caller who has chosen a mode has already said that chunks are to be migrated. A loader told
+to migrate with no engine on the classpath fails to build rather than migrating nothing. See
+[World Migration](World-Migration) for the three modes, the backup that cannot be switched off, and
+the engine behind them.
 
 **The guard is fully optional, and losing it has a cost.** `falco-anvil` ships
 `DefaultChunkVersionPolicy` as its own registered provider, so a normal dependency on the module has

@@ -1,6 +1,7 @@
 # Publishing
 
-How Falco's four published artefacts (`falco-anvil`, `falco-light`, `falco-instance`, `falco-bom`)
+How Falco's five published artefacts (`falco-anvil`, `falco-light`, `falco-instance`,
+`falco-migration`, `falco-bom`)
 reach a Maven repository, and why `falco-bom` is configured differently from the three library
 modules despite sharing most of the setup. Which version string a publish carries is [Versioning and
 Releases](Versioning-and-Releases); which repositories the build resolves *against* is [Dependency
@@ -16,7 +17,7 @@ No module configures its own publication.
 
 ```kotlin
 val publishedModules = listOf(project(":falco-anvil"), project(":falco-light"),
-    project(":falco-instance"), project(":falco-bom"))
+    project(":falco-instance"), project(":falco-migration"), project(":falco-bom"))
 ```
 
 `falco-benchmarks`, `falco-demo` and `falco-archunit` deliberately never apply `maven-publish`, so a
@@ -51,7 +52,7 @@ configure(publishedModules) {
 }
 ```
 
-The repository is the one thing all four published modules share, regardless of what they publish or
+The repository is the one thing all five published modules share, regardless of what they publish or
 how: a library module ships a jar built from `components["java"]`, `falco-bom` ships only a POM built
 from `components["javaPlatform"]`, but both land on the same host behind the same release/snapshot
 switch and the same credentials. Configuring that once here, rather than once per module, keeps a
@@ -106,7 +107,7 @@ is the POM its `javaPlatform` component becomes, so asking it for `withJavadocJa
 `withSourcesJar()` would fail outright with an unknown-extension error rather than doing nothing.
 
 `withJavadocJar()` has a second effect that matters outside publishing: it wires the `javadoc` task
-into `assemble`, which is what makes the `-Werror` doclint policy run on these three modules during
+into `assemble`, which is what makes the `-Werror` doclint policy run on these four modules during
 an ordinary `./gradlew build`. [Testing and Javadoc](Testing-and-Javadoc) covers what that policy
 enforces and which modules it reaches.
 

@@ -9,6 +9,7 @@
 - [Anvil Chunk Loader](Anvil-Chunk-Loader)
 - [Light Engine](Light-Engine)
 - [Instances and Chunks](Instances-And-Chunks) — the third module, `falco-instance`
+- [World Migration](World-Migration) — the fourth module, `falco-migration`
 
 **The measured record**
 
