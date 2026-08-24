@@ -32,6 +32,12 @@ public final class Bootstrap {
         FalcoAnvilLoader loader = new FalcoAnvilLoader(Path.of("worlds", "lobby"), dimension);
 
         instance.setChunkLoader(loader);
+        instance.enableAutoChunkLoad(true);
+        return instance;
+    }
+}
+```
+
 2. Pass the world root, not the region directory. The loader resolves
    `worldRoot/dimensions/<namespace>/<value>/region` itself, and falls back to `worldRoot/region`
    when only the pre-26.1 layout exists.
@@ -79,6 +85,10 @@ public final class MapLoaders {
 
 The relevant Falco signatures are:
 
+| Member | Declaration |
+| --- | --- |
+| [`FalcoAnvilLoader(Path, Key)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java) | `public FalcoAnvilLoader(Path worldRoot, Key dimension)` |
+| [`FalcoAnvilLoader(Path, Key, int)`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/FalcoAnvilLoader.java) | `public FalcoAnvilLoader(Path worldRoot, Key dimension, int openRegionLimit)` |
 
 A provider that keeps a world root per map passes that root and the dimension key of the instance it
 is building. Any other `ChunkLoader` is supplied the same way, which is what makes the choice
