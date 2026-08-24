@@ -233,6 +233,6 @@ constructor owner the way `nameMatching` does.
   above. Re-checked at `ca79507`.
 - Why a failed read throws rather than reporting the chunk as absent — the design constraint this
   hierarchy has to preserve — is argued in
-  [Rationale: Chunk Loading](Rationale-Chunk-Loading).
+  [Why a second Anvil loader](Explanation-Why-a-second-Anvil-loader).
 - What the rest of these investigations are worth, and why their numbers are not benchmark numbers,
   is on [Research](Research).

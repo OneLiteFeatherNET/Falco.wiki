@@ -13,7 +13,7 @@ repository at
 
 Falco claims three properties, and until this module nothing in the build checked any of them.
 
-**Three separately pullable artefacts.** [Installation](Installation) promises "take one without the
+**Three separately pullable artefacts.** [Add Falco to your build](How-to-Add-Falco-to-your-build) promises "take one without the
 other if that is all you need". No module declares a `project` dependency on another, so the promise
 is kept purely by omission — one line in a build file plus one import turns three artefacts into
 one, and neither the compiler nor a test says a word.
@@ -24,7 +24,7 @@ It neither knows the NBT structure of a chunk nor the Minestom chunk model"; `Bl
 everywhere (see [Dependency Management](Dependency-Management)), so a wrong import compiles straight
 through. This separation is also what makes the published numbers possible at all: Minestom's
 `AnvilLoader` cannot be touched in a bare JMH fork because its static fields read the registry, while
-Falco's `RegionFile` reads none — see [Rationale: Chunk Loading](Rationale-Chunk-Loading).
+Falco's `RegionFile` reads none — see [Why a second Anvil loader](Explanation-Why-a-second-Anvil-loader).
 
 **An experimental but honest API.** The build has no japicmp, no revapi and no Error Prone. Whatever
 reaches `repo.onelitefeather.dev` cannot be taken back binary-compatibly, and the only carrier of the
@@ -68,7 +68,7 @@ that is a decision deliberately not taken rather than an oversight.
 **`falco-migration` sits outside `ModuleBoundaryTest`'s `PUBLISHED` set on purpose.** That set asserts
 that the modules in it do not know each other, and `falco-migration` *does* know `falco-anvil`: it
 reads its exception types and implements its `ChunkMigrator`, which is what lets a loader migrate the
-chunks it reads (see [World Migration](World-Migration)). It therefore has the separate class above.
+chunks it reads (see [How world migration works](Explanation-How-world-migration-works)). It therefore has the separate class above.
 The consequence is worth stating plainly: **the other rules of `ModuleBoundaryTest` do not reach it
 either** — that is a gap rather than a decision, and it has not been closed.
 
@@ -96,7 +96,7 @@ in its Javadoc. The load-bearing ones:
   the rule would never have found it.
 - **The seqlock protocol in `RegionFile`.** Whether the order read-version → read-data →
   read-version-again is respected is the actual correctness condition of the parallel read path (see
-  [Rationale: Concurrency](Rationale-Concurrency)). Accesses are visible to ArchUnit, their ordering
+  [How the concurrency design works](Explanation-How-the-concurrency-design-works)). Accesses are visible to ArchUnit, their ordering
   is not.
 - **"No CPU-bound work happens while a lock is held."** The claim the three-stage loader rests on.
   Two rules secure it *indirectly*, by keeping NBT and the file system out of the layers that must

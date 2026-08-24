@@ -10,7 +10,7 @@ about how fast the module is.
 >
 > The repository's position on `falco-instance` is, in the words of the
 > [README](https://github.com/OneLiteFeatherNET/Falco#readme): **"No speed gain is claimed and none
-> is measured"**. [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) says the same,
+> is measured"**. [Why falco-instance exists](Explanation-Why-falco-instance-exists) says the same,
 > and **this document does not change it.** When it was written there was no instance benchmark in
 > the repository at all. Since 2026-08-03 there is: `falco-benchmarks/build.gradle.kts` declares
 > `jmhImplementation(project(":falco-instance"))` beside the anvil and light lines, and four JMH
@@ -18,7 +18,7 @@ about how fast the module is.
 > takes over two hours and refuses to start above a load average of 1.5 — so there is still no
 > instance timing to quote, and every gain claimed below still rests on source reading alone. What
 > did arrive is a set of *counts*: object and byte figures from jol, deterministic, published under
-> [Counted](Measured-Results#counted). They say a chunk is smaller. They say nothing about how long
+> [Counted](Reference-Measured-results#counted). They say a chunk is smaller. They say nothing about how long
 > anything takes.
 >
 > Every "gain" below is a **conjecture about an unmeasured quantity**, marked `(estimated)` where it
@@ -199,7 +199,7 @@ Without this section the rest is opinion. Four building blocks, in this order.
 - `falco-benchmarks/build.gradle.kts` needs `jmhImplementation(project(":falco-instance"))`. It is
   absent today; the benchmark module knows `falco-anvil` and `falco-light` only.
 - `benchmark/support/MemoryChunkLoader` — a heap-backed `ChunkLoader`, so a load benchmark measures the
-  instance and not the page cache ([Benchmarking](Benchmarking) describes this trap for the region
+  instance and not the page cache ([What the benchmarks establish](Explanation-What-the-benchmarks-establish) describes this trap for the region
   file benchmark). Model: the `BarrierLoader` in `FalcoInstanceLoadRaceTest`.
 - `benchmark/support/InstanceFixtures` — builds `FalcoInstance` **and** `InstanceContainer` with the
   *same* `ChunkSupplier` (`FalcoChunk::new`) and the same loader. Otherwise two chunk types are
@@ -217,7 +217,7 @@ apply here.
 `ConcurrentHashMap<Long,Chunk>` against `Long2ObjectSyncMap<Chunk>`, in isolation, no server. Cheapest
 first. `@Param loadedChunks = {64, 256, 1024, 4096}` (sync map promotion is O(n)), thread count via
 `-t`, `@BenchmarkMode({AverageTime, SampleTime})`, always with `-prof gc`. This settles the boxing
-question that [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) leaves open. It
+question that [Why falco-instance exists](Explanation-Why-falco-instance-exists) leaves open. It
 measures `chunks` only — for `loadingChunks` the question is already decided in the negative, see
 above.
 
@@ -250,7 +250,7 @@ four and at eight threads Minestom's interval half-width exceeds its mean (`11 0
 `530 905 ± 1 928 261` µs/op), so those rows carry no factor at any precision and are evidence of lost
 *predictability*, not of a ratio. An instance series has to be read the same way from the start. The
 rows, their intervals and the rule that disqualifies them are in
-[Rationale: Measurement](Rationale-Measurement).
+[What a measurement here means](Explanation-What-a-measurement-here-means).
 
 ### M4 — percentiles instead of means
 
@@ -377,7 +377,7 @@ premise again. Two of the four source analyses went wrong on exactly these lines
 |---|---|
 | `FalcoInstance.java:150-155` | "copy-on-write map" — it is a `sync.Map` port with a lock-free, unboxed read path. The stated reason for choosing `ConcurrentHashMap` does not hold. |
 | `FalcoInstance.java:441-442` | promises freedom from the two-chunk lock shape but delivers it only for neighbour updates; rule and handler run under the lock. |
-| [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks), *What this module deliberately does not attempt* | "`generateChunk` always throws" — stale; at `ca79507` `setGenerator` stores the generator, `generator()` returns it and `generateChunk` runs it (`:840-858`, `:875-895`, `:922-953`), and it is tested. The README says the same thing in one place and the opposite in another. |
+| [Why falco-instance exists](Explanation-Why-falco-instance-exists), *What this module deliberately does not attempt* | "`generateChunk` always throws" — stale; at `ca79507` `setGenerator` stores the generator, `generator()` returns it and `generateChunk` runs it (`:840-858`, `:875-895`, `:922-953`), and it is tested. The README says the same thing in one place and the opposite in another. |
 | `FalcoChunk.java:126` | copies `tickableMap`, which `MS:instance/DynamicChunk.java:236-241` does not — a silent correction of a Minestom defect, documented nowhere. |
 | `FalcoInstance.java:174` | should record that `loadingChunks` is *not* interchangeable with a map whose `compute` is CAS-based. |
 
@@ -457,7 +457,7 @@ discards the packet.
 *Depends on:* B3 mandatory, B2 sensibly together.
 
 ***The highest risk in this catalogue, and the repository already names it.***
-[Rationale: Concurrency](Rationale-Concurrency) records as an open issue that two threads lighting
+[How the concurrency design works](Explanation-How-the-concurrency-design-works) records as an open issue that two threads lighting
 overlapping 3×3 neighbourhoods can commit a result from an already-stale reading, "which shows up as a
 seam rather than as an error". Lighting an unpublished chunk while its neighbours load in parallel
 sharpens exactly that case.
@@ -503,7 +503,7 @@ Ideas that sound plausible but do not hold here.
 2. **Rebuilding the chunk map before measuring it.** Three of four analyses ranked `Long` boxing first
    or second. `MS:utils/chunk/ChunkCache.java:31-36` bypasses the lookup entirely under locality, and
    escape analysis may eliminate the boxing. [Rationale: Instances and
-   Chunks](Rationale-Instances-And-Chunks) discards the only number ever quoted for this — the 19.8×
+   Chunks](Explanation-Why-falco-instance-exists) discards the only number ever quoted for this — the 19.8×
    from [Research: Instance Container](Research-Instance-Container) — as non-reproducible. → M1
    first.
 3. **Hoping for more parallelism in the tick.** Ticking does not happen in the instance, and the tick
@@ -550,7 +550,7 @@ Not examined: `falco-light` beyond `FalcoLightingChunk` and the scheduler's sema
 `falco-anvil` beyond its semaphore and `supportsParallel*` lines; the `falco-instance` test classes
 (taken from the source analyses). The benchmark and status documentation was read only by targeted
 grep — at the time of the investigation those still lived in the repository as `docs/benchmarks.md`
-and `STATUS.md`; they are now [Benchmarking](Benchmarking) and [Project Status](Project-Status).
+and `STATUS.md`; they are now [What the benchmarks establish](Explanation-What-the-benchmarks-establish) and [Project Status](Project-Status).
 
 ## Suggested order
 
@@ -581,8 +581,8 @@ makes: **no speed gain is claimed and none is measured.**
 - `space.vectrix.flare:flare-fastutil:2.0.1`, `Long2ObjectSyncMapImpl.java:251`, `:487-495`,
   `:576-585` — the CAS `compute` that makes the `loadingChunks` swap unsafe.
 - What the module is and what it refuses to do: [Rationale: Instances and
-  Chunks](Rationale-Instances-And-Chunks). Why the instance was built at all, and the dispatcher
+  Chunks](Explanation-Why-falco-instance-exists). Why the instance was built at all, and the dispatcher
   finding this page starts from: [Research: Instance Container](Research-Instance-Container).
 - What a Falco benchmark has to carry before its number means anything:
-  [Rationale: Measurement](Rationale-Measurement). How to run the existing suite:
-  [Benchmarking](Benchmarking).
+  [What a measurement here means](Explanation-What-a-measurement-here-means). How to run the existing suite:
+  [What the benchmarks establish](Explanation-What-the-benchmarks-establish).

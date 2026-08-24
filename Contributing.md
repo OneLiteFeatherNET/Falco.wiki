@@ -3,8 +3,8 @@
 What a change to Falco is built, tested and released with: the toolchain and library versions the
 build declares, the Gradle commands that compile, test and benchmark it, the conventions the build
 enforces, and what a push to `main` publishes. It covers neither the design of the loader and the
-engine — that is [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine) — nor any
-measured result, which is [Measured Results](Measured-Results). It is written for someone changing
+engine — that is [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) and [How the light engine works](Explanation-How-the-light-engine-works) — nor any
+measured result, which is [Measured results](Reference-Measured-results). It is written for someone changing
 the code rather than for someone consuming the published artefacts.
 
 ## Contents
@@ -18,7 +18,7 @@ the code rather than for someone consuming the published artefacts.
 
 What a first build needs beyond the commands below is documented on pages of its own rather than
 repeated here. A Java 25 toolchain and OneLiteFeather Maven credentials are what `./gradlew build`
-fails without, and both are in [Installation](Installation#building-from-source). What the build is
+fails without, and both are in [Build Falco from source](How-to-Build-Falco-from-source). What the build is
 made of, module by module, is [Build Setup](Build-Setup). What a test run reports, what `-Werror` on
 doclint actually enforces and how to repeat a run are in
 [Testing and Javadoc](Testing-and-Javadoc#reproducing-a-test-run); the rules the `falco-archunit`
@@ -50,7 +50,7 @@ The seven modules are `falco-anvil`, `falco-light`, `falco-instance`, `falco-ben
 only their constraints, and the other three are not published at all.
 
 **The Minestom version is the one that would invalidate a comparison silently.** Every head-to-head
-table under [Measured](Measured-Results#measured) measures the Minestom of the day the run happened,
+table under [Measured](Reference-Measured-results#measured) measures the Minestom of the day the run happened,
 and that version is decided by `mycelium-bom` `1.7.2`, not by anything in this repository.
 `2026.06.20-26.1.2` is what it resolved to; a third party reproducing a number has to check that
 theirs resolves to the same thing before comparing.
@@ -79,7 +79,7 @@ A benchmark can also be run from Actions rather than locally — the **Benchmark
 executed and a filled-in provenance line, which is what makes a run quotable later; a local run
 records none of that unless you write it down yourself. What it cannot do is stand in for the machine
 behind the published tables, and
-[Benchmarking](Benchmarking#or-from-ci-when-the-run-record-matters-more-than-the-machine) says why.
+[Run the JMH benchmark suite](How-to-Run-the-JMH-benchmark-suite#or-from-ci-when-the-run-record-matters-more-than-the-machine) says why.
 
 Two things that will otherwise cost an hour:
 
@@ -165,7 +165,7 @@ Four of its checks decide most of the outcome.
 - **The measurements section is filled in or deleted.** It asks for JMH figures at the configured
   forks and iterations rather than a smoke run, with the error margins, the machine, the JVM and the
   thread count named — the same fields every provenance line in
-  [Measured Results](Measured-Results) carries.
+  [Measured results](Reference-Measured-results) carries.
 
 [`.github/workflows/build-pr.yml`](https://github.com/OneLiteFeatherNET/Falco/blob/main/.github/workflows/build-pr.yml)
 is what then runs on the branch. It is a thin caller of the shared
@@ -197,8 +197,8 @@ default owner later cannot silently widen who approves a release.
   [Versioning and Releases](Versioning-and-Releases); which modules publish what, and how `falco-bom`
   differs from the other two kinds of project, is [Publishing](Publishing).
 - Building the benchmarks is one of the commands under [Working on this](#working-on-this). Running
-  them, and what a result of the suite can and cannot mean, is [Benchmarking](Benchmarking); the two
+  them, and what a result of the suite can and cannot mean, is [What the benchmarks establish](Explanation-What-the-benchmarks-establish); the two
   demo servers the last two commands start are [Benchmarks and Demo](Benchmarks-and-Demo).
 - The state of the project the conventions above were arrived at in — the structural facts, the
   decisions, the defects and the open items — is [Project Status](Project-Status), and the tables it
-  used to carry are [Measured Results](Measured-Results).
+  used to carry are [Measured results](Reference-Measured-results).

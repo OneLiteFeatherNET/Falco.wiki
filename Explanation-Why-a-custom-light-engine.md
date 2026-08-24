@@ -21,9 +21,9 @@ Minestom is read at version `2026.06.20-26.1.2`, which is what this repository c
 `net.onelitefeather:mycelium-bom:1.7.2`, whose `dependencyManagement` pins exactly that string.
 Starlight and Phosphor are read at the branches and tags named in the Sources list, and the citations
 to them are to a moving branch rather than to a pinned revision wherever the Sources list says
-`fabric` branch. Every measured figure below belongs to a table in [Benchmarking](Benchmarking) or
-[Measured Results](Measured-Results); what the `±` after a JMH mean covers is stated once, in
-[Rationale: Measurement](Rationale-Measurement), and is not restated here.
+`fabric` branch. Every measured figure below belongs to a table in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) or
+[Measured results](Reference-Measured-results); what the `±` after a JMH mean covers is stated once, in
+[What a measurement here means](Explanation-What-a-measurement-here-means), and is not restated here.
 
 ## Contents
 
@@ -68,7 +68,7 @@ investigation and **not** by any benchmark in `falco-benchmarks`, so they carry 
 configuration and should be read as magnitudes: relighting a generated chunk that carries no stored
 light, at 2.2 ms per chunk or about 92 µs per section, and a runtime block placement, at 0.586 ms per
 placed torch [14]. If neither of those is in your server's profile, the correct decision is to not use
-this package, and [Light Engine](Light-Engine) says so in its first table.
+this package, and [How the light engine works](Explanation-How-the-light-engine-works) says so in its first table.
 
 Stating this first is deliberate. Every performance figure below is real, and none of it matters if
 the code never executes.
@@ -210,7 +210,7 @@ source in an open section, in microseconds [11][12]:
 `-Xms512m -Xmx512m`, 3 warmup and 5 measurement iterations of 1 s per the class annotation, JMH
 1.37, one 16-core machine recorded as not idle, commits `69381af` (after) against its parent
 (before), no `results.json` committed. **No `±` was recorded for any cell.** One fork: any `±` would
-have covered variance inside one JVM only — see [Rationale: Measurement](Rationale-Measurement).</sub>
+have covered variance inside one JVM only — see [What a measurement here means](Explanation-What-a-measurement-here-means).</sub>
 
 The table is a genuine before/after across one commit, and it carries its own noise estimate, which
 is the reason it is worth more than its missing error bars suggest. Two stages were not touched by
@@ -285,7 +285,7 @@ thread, run as `-f 1 -wi 5 -i 10` — an override of the class annotation's 3 wa
 iterations, and a better configuration than it, since ten iterations narrow the t-multiplier — 1 s
 iterations, `-Xms512m -Xmx512m`, JMH 1.37, one 16-core machine recorded as not idle, no
 `results.json` committed. One fork: the `±` covers variance between iterations of one JVM, not
-between JVM launches — see [Rationale: Measurement](Rationale-Measurement).</sub>
+between JVM launches — see [What a measurement here means](Explanation-What-a-measurement-here-means).</sub>
 
 **The intervals are disjoint at all six points**, so the direction and the magnitude are supported
 for this run and are stated without hedging. The shape of the result follows directly from the
@@ -326,7 +326,7 @@ block 3, so the levels are the only thing that changes. µs/op [11][12]:
 that this is a *different* configuration from the UNIFORM table above, which used `-i 10` — 1 s
 iterations, `-Xms512m -Xmx512m`, JMH 1.37, one 16-core machine recorded as not idle, no
 `results.json` committed. One fork: the `±` covers variance between iterations of one JVM, not
-between JVM launches — see [Rationale: Measurement](Rationale-Measurement).</sub>
+between JVM launches — see [What a measurement here means](Explanation-What-a-measurement-here-means).</sub>
 
 **Mixed brightness costs Falco more than it costs Minestom, and in the open-sky rows it costs the
 lead entirely.** At 8 sources and 0 % solid the intervals are `[110.1, 127.9]` against
@@ -348,7 +348,7 @@ of both cells on 2026-08-02 puts Falco at 109.88 ± 1.47 under `UNIFORM` against
 `MIXED` — **a rise of 41.7 %** on disjoint intervals, with conservative bounds of 32.3 % to 51.4 %.
 Mixed levels therefore cost Falco something between a third and half again, and the old "about a
 third" sat at the bottom of that range rather than at its centre. The run and its conditions are
-under [With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness).
+under [With sources of mixed brightness](Reference-Measured-results#with-sources-of-mixed-brightness).
 
 The cause is a property of the search that the uniform benchmark could not see. A plain FIFO queue
 delivers positions in level order only while every source starts at the same level. With mixed
@@ -545,9 +545,9 @@ Four limits, so that the trade is visible:
   independent run at nine chunks gave 4.17×–7.17×, which overlaps the first — one of only four
   repeated-run checks this project has, and one of the two of them that reproduce a ratio rather than
   an asymmetry — and it passes. The full table is in
-  [Measured Results](Measured-Results) under *Lighting an area against one neighbourhood per
+  [Measured results](Reference-Measured-results) under *Lighting an area against one neighbourhood per
   chunk*, and all five repeats are counted on that page under
-  [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
+  [Against the engine Minestom ships with](Reference-Measured-results#against-the-engine-minestom-ships-with).
   Two calls with different trade-offs, not an old one and its replacement.
 - **Sky light does not scale linearly.** Cost per section rises from 84 µs to 104 µs past roughly 64
   sections in `ScalingBenchmark`, and a least-squares fit over the vanilla range understates the cost
@@ -595,9 +595,9 @@ over *when* light is computed that follows from computing it outside the chunk.
    9a. Archived and adapted rendering of the same series, which does resolve:
    <https://notverymoe.github.io/md-gamedev-gems/voxel/lighting/soa/index.html>
 10. *Status — Anvil chunk loader and light engine*, this repository, [Project Status](Project-Status).
-11. *Measured results*, this repository, [Measured Results](Measured-Results).
-12. *Light engine*, this repository, [Light Engine](Light-Engine).
-13. *Benchmarks*, this repository, [Benchmarking](Benchmarking).
+11. *Measured results*, this repository, [Measured results](Reference-Measured-results).
+12. *Light engine*, this repository, [How the light engine works](Explanation-How-the-light-engine-works).
+13. *Benchmarks*, this repository, [What the benchmarks establish](Explanation-What-the-benchmarks-establish).
 14. *Research: a faster, lower-memory light engine*, this repository,
     [Research: Light Engine](Research-Light-Engine).
 15. Falco sources read directly for this document:

@@ -12,8 +12,8 @@ where the evidence is thin. It does not list the numbers themselves and it is no
 instructions.
 
 This is one of three pages and they do not overlap. **This page is *why and how a number was
-obtained*.** [Benchmarking](Benchmarking) is *what exists and how to run it* — the catalogue, the
-command lines, the headline tables. [Measured Results](Measured-Results) under *Measured* is *every
+obtained*.** [What the benchmarks establish](Explanation-What-the-benchmarks-establish) is *what exists and how to run it* — the catalogue, the
+command lines, the headline tables. [Measured results](Reference-Measured-results) under *Measured* is *every
 raw number*, including the ones that did not make a headline. Where a definition is needed in more
 than one place it is stated here once and linked from there.
 
@@ -73,8 +73,8 @@ This is not an interpretation. `Result#getScoreError` returns `statistics.getMea
 `n` is the number of measurement iterations pooled across all forks and `s` their sample standard
 deviation. The same quantity is the `scoreError` field of `results.json`.
 
-The definition lives here and nowhere else. Every table in [Benchmarking](Benchmarking) and
-[Measured Results](Measured-Results) points back at this section rather than restating it.
+The definition lives here and nowhere else. Every table in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) and
+[Measured results](Reference-Measured-results) points back at this section rather than restating it.
 
 **What it bounds:** the sampling uncertainty of the mean of the iterations that were measured, on the
 assumption that those iterations are independent draws from one stationary distribution.
@@ -173,8 +173,8 @@ shared with other jobs adds a second, larger source of variance on top. A thresh
 not to fail spuriously on such a machine would be loose enough to let a real regression through.
 
 The consequence is stated rather than hidden: **there is no automated performance regression gate in
-this repository.** Every number in [Measured Results](Measured-Results),
-[Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine) was produced by a human
+this repository.** Every number in [Measured results](Reference-Measured-results),
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) and [How the light engine works](Explanation-How-the-light-engine-works) was produced by a human
 running a benchmark by hand and pasting the result. A change that halved the speed of the light
 engine would break no build. What does break the build is a change that makes the two light engines
 disagree, which is a different property and is covered below.
@@ -203,7 +203,7 @@ This is a trade, not a free win. A registry lookup is expensive enough to domina
 measurements, and a benchmark whose result is 90 % Minestom says nothing about the code in this
 repository. The cost is that **no library benchmark here reports what a chunk load costs on a real
 server.** They report what this library contributes to one. That distinction is repeated in
-[Benchmarking](Benchmarking) and it is repeated here because it is the single easiest way to misread
+[What the benchmarks establish](Explanation-What-the-benchmarks-establish) and it is repeated here because it is the single easiest way to misread
 the suite.
 
 The fake is not free, though, and that detail is where the design gets interesting.
@@ -337,12 +337,12 @@ because a set of only distant levels would overstate the effect.
 
 One cell of that cross product measures nothing, and the source says so: glowstone comes first in the
 cycle, so with a single source `MIXED` places glowstone as well and builds a byte-for-byte identical
-section. The recommended invocations in [Benchmarking](Benchmarking) skip it, which turns twelve
+section. The recommended invocations in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) skip it, which turns twelve
 scenarios per method into ten.
 
 **Thread count.** This is not a `@Param` at all, and there is no `@Threads` annotation anywhere in the
 harness. JMH takes one `-t` per run, so the four-row loader table in
-[Measured Results](Measured-Results) is **four separate measurement sessions**, not one. That has a
+[Measured results](Reference-Measured-results) is **four separate measurement sessions**, not one. That has a
 consequence stated plainly below. It also means a plain `./gradlew jmh` measures every comparison at
 one thread and therefore never exercises the loader's central claim, which is about lock
 granularity — `RegionFileComparisonBenchmark`'s javadoc says outright that a single thread cannot
@@ -458,7 +458,7 @@ as a free variable between runs; `AreaVsPerChunkBenchmark` and `IncrementalVsFul
 two that do not.
 
 Explicit annotations only help while the published run used them, and most of the published runs did
-not. Of the seven tables in [Measured Results](Measured-Results) that carry JMH figures, one matches
+not. Of the seven tables in [Measured results](Reference-Measured-results) that carry JMH figures, one matches
 its annotation, two were deliberately run at more measurement iterations than the annotation asks
 for and say so, one states an iteration time the annotation contradicts, and three state no
 configuration at all. The ones that bear on a published claim are named below.
@@ -470,7 +470,7 @@ a nested `@State(Scope.Thread) ThreadSlot`, and the exception is the whole point
 shared region file is the contended resource, while each thread must work on a chunk of its own.
 Without the slot, every thread would hammer one entry, which measures contention on a chunk rather
 than contention on a file — and real parallel loading reads different chunks of the same region.
-([Benchmarking](Benchmarking) states `@State(Scope.Thread)` "everywhere"; that is accurate for the
+([What the benchmarks establish](Explanation-What-the-benchmarks-establish) states `@State(Scope.Thread)` "everywhere"; that is accurate for the
 library benchmarks and not for these two.)
 
 **Sweeps rather than single accesses.** `LightNibblesBenchmark` walks all 4096 blocks per invocation
@@ -503,7 +503,7 @@ methods are kept anyway, because a change that accidentally made the uniform pat
 up in them instantly.
 
 This is the one place in the suite where a known elimination survives, it is named in the source, in
-[Benchmarking](Benchmarking) and here, and the affected numbers are labelled everywhere they appear.
+[What the benchmarks establish](Explanation-What-the-benchmarks-establish) and here, and the affected numbers are labelled everywhere they appear.
 That is the treatment every other soft spot on this page is measured against.
 
 ## The limits, stated without softening
@@ -512,15 +512,15 @@ This is the section a reader evaluating the repository should weigh most heavily
 
 **One machine, and it was not idle.** Every JMH figure in this repository comes from a single machine
 — 16 cores, per the note on the region-file table — that
-[Measured Results](Measured-Results#measurement-environment) explicitly records as **not idle**
+[Measured results](Reference-Measured-results#measurement-environment) explicitly records as **not idle**
 during the runs. Whether those 16 are physical cores or eight with SMT is not recorded, which
 matters directly for the contention series. Ratios between two rows measured in the same session are
 meaningful; absolute microseconds carry a wide error and are not portable to any other host. Core
 count, frequency scaling, page cache state and the file system all move them.
 
-The repository's own documents are not consistent about this. [Light Engine](Light-Engine) introduces
+The repository's own documents are not consistent about this. [How the light engine works](Explanation-How-the-light-engine-works) introduces
 its main comparison table with "on a quiet machine";
-[Measured Results](Measured-Results#measurement-environment), which records the measurement
+[Measured results](Reference-Measured-results#measurement-environment), which records the measurement
 environment, says the machine was not idle. **Take the conservative reading.** Nothing downstream
 depends on which is true, because none of these numbers is quoted as an absolute anyway — but a
 document that asserts both is a document to read carefully. A steady background load is also a live
@@ -561,7 +561,7 @@ published `±` figures are therefore **narrower than the true uncertainty**, on 
 whose conclusions matter most.
 
 **Four genuine repeats exist, and they are the answer to the objection above.** The register of them
-is [Measured Results](Measured-Results), which collects the measured tables.
+is [Measured results](Reference-Measured-results), which collects the measured tables.
 `IncrementalVsFullBenchmark` was run independently twice, and the incremental path came out cheaper
 by 1.96× / 6.40× / 3.95× on the earlier run against 2.07× / 5.60× / ≈ 3.7× on the published one.
 `AreaVsPerChunkBenchmark` at nine chunks put the area pass 5.37× cheaper and, on an independent
@@ -653,7 +653,7 @@ the iteration time of the published run is unrecorded — JMH 1.37, one 16-core 
 recorded as not idle, no `results.json` committed, µs/op. One fork: the `±` covers variance between
 iterations of one JVM, not between JVM launches — see
 [What the `±` is](#the-interval-after-a-number). This table is reproduced from
-[Measured Results](Measured-Results#the-region-file-against-the-one-minestom-ships-with), which owns
+[Measured results](Reference-Measured-results#the-region-file-against-the-one-minestom-ships-with), which owns
 it; any correction is made there first.</sub>
 
 <!-- TODO(maintainer): the 2 s iteration time on this table contradicts @Warmup/@Measurement(time = 1)
@@ -677,7 +677,7 @@ repeat did not reproduce: the intervals `[1 150, 1 212]` and `[1 755, 2 645]` do
 difference is supported for this run. Minestom's half-width is 20 % of its mean, which is what limits
 the ratio to one decimal — the conservative bounds from the two intervals put Falco between 1.45× and
 2.30× faster. The second run of the identical configuration, published in
-[Anvil Chunk Loader](Anvil-Chunk-Loader) [14], puts Minestom at 103 437 ± 856 306 µs/op on this row
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) [14], puts Minestom at 103 437 ± 856 306 µs/op on this row
 instead of 2 200 ± 445 — a half-width 8.3 times its own mean, which carries no factor at all. The
 1.9× is therefore a statement about one run. What both runs agree on is the direction and the
 dispersion, and Falco's four numbers reproduce across them where Minestom's do not.
@@ -693,7 +693,7 @@ implementations take a lock for the sector allocation and the header. The mechan
 the expected outcome; the numbers are consistent with it and do not by themselves prove equality.
 
 **The size of the read collapse is not explained.** A second run of the same comparison, recorded in
-[Anvil Chunk Loader](Anvil-Chunk-Loader) [14], reproduces the direction but not the magnitudes. At
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) [14], reproduces the direction but not the magnitudes. At
 two threads the shape changes from *resolvable factor* to *no factor admissible*; at four threads
 Minestom's mean moves from 11 021 to 302 704 µs/op and at eight from 530 905 to 297 075. Pure
 serialisation of a 1 045 µs operation across four threads predicts roughly 4 200 µs, not 360 000. The
@@ -715,7 +715,7 @@ substituting 109.2 would have crossed exactly the boundary this paragraph draws.
 The replacement measures both cells **in one run at one setting**, which removes the problem rather
 than working around it: 109.88 ± 1.47 against 155.73 ± 8.44, a rise of 41.7 % with bounds of 32.3 %
 to 51.4 %, set out under
-[With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness). It is a
+[With sources of mixed brightness](Reference-Measured-results#with-sources-of-mixed-brightness). It is a
 two-fork run, so its interval covers more than one JVM launch — the only figure on this subject of
 which that is true.
 
@@ -727,7 +727,7 @@ belong on that list and no longer does: `compressFalcoLevel` against `compressMi
 run at two forks over all five `distinctStates` values, so the figure now carries intervals, bounds
 and a provenance line, and the "1.83× for about 3 % more bytes" it replaced turned out to match no
 parameter value at all — see
-[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6). A ratio
+[Compression level 2 against level 6](Reference-Measured-results#compression-level-2-against-level-6). A ratio
 computed from two figures without intervals has no defensible precision, and where one is quoted it
 should be read as an order of magnitude. Two of them additionally need relabelling rather than
 hedging. The save-stage row printed
@@ -752,7 +752,7 @@ that Minestom's palette deduplication grows with `blockCount × paletteSize` whi
 `blockCount` alone — over `distinctStates` 1, 16, 64, 256 and 1024, with two calibration methods
 built in so the compression-level difference can be subtracted out. Twenty configurations exist and
 five of them are published: the `falcoSave` / `minestomSave` series at those five `distinctStates`
-levels, in [Anvil Chunk Loader](Anvil-Chunk-Loader) under *Measured: saving a chunk*. Exactly one of
+levels, in [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) under *Measured: saving a chunk*. Exactly one of
 those five rows resolves a difference, and that row is confounded by the compression level, because
 both loaders are measured as they ship and they ship different ones. What is still unpublished is
 the pair the class carries to remove that confound, `compressFalcoLevel` and
@@ -767,7 +767,7 @@ That subtraction is the gap, and it costs one run.
      published. -->
 
 **A number of light-path figures are not JMH results at all.** The section *Where the time goes in the
-light path* in [Measured Results](Measured-Results) began as a standalone rebuild of the same call
+light path* in [Measured results](Reference-Measured-results) began as a standalone rebuild of the same call
 structure, run outside the project on Temurin 25, best of seven — not JMH and not the real code. The
 most important part of it has since been replaced by real measurements from
 `LightEngineStageBenchmark`, and the page marks which. The remainder still carries **ratios only**;
@@ -787,7 +787,7 @@ about 980 KB of buffers per instance" was arithmetic, and the sentence that foll
 MB of garbage per call" for the nine states `calculateWithNeighbours` builds — did not even follow
 from that, since nine times 980 KB is 8.8 MB. Both figures have since moved and been corrected in
 place; the current pair, about 100 KB per state and roughly 900 KB per call, is arithmetic in exactly
-the same way and [Measured Results](Measured-Results) marks it as such. It has still not been checked
+the same way and [Measured results](Reference-Measured-results) marks it as such. It has still not been checked
 with a profiler, and one `-prof gc` run would settle it. The lesson is not that the estimate was off
 but that a derived number was carried forward through three documents without anyone re-doing the
 multiplication.
@@ -808,49 +808,11 @@ effects are large — but a reader who wants to count is entitled to know that n
 
 ## Reproducing this
 
-Nothing here needs a special machine. It needs an idle one, and about ten minutes per benchmark. How
-to build the jar, filter to one class and attach a profiler is in [Benchmarking](Benchmarking) under
-*Running them*; what belongs here is the provenance of the tables this page argues about. They came
-from:
+Nothing here needs a special machine. It needs an idle one, and about ten minutes per benchmark. The
+command lines for every published table live in one place — [[How-to Reproduce a published measurement]] — and are not repeated here, so that a correction to one is made once.
 
-```bash
-# The loader under contention. One run per thread count; -t takes a single value.
-java -jar falco-benchmarks/build/libs/falco-benchmarks-*-jmh.jar \
-    "RegionFileComparisonBenchmark.(falco|minestom)Read" -f 1 -wi 3 -i 5 -t 4 -p distinctStates=200
-
-# The light engine, equal source brightness. This is the six-row table.
-java -jar falco-benchmarks/build/libs/falco-benchmarks-*-jmh.jar \
-    "LightEngineComparisonBenchmark.(falco|minestom)" -p emissionMix=UNIFORM -f 1 -wi 5 -i 10
-
-# Mixed source brightness. lightSources=1 is skipped because MIXED degenerates to UNIFORM there.
-java -jar falco-benchmarks/build/libs/falco-benchmarks-*-jmh.jar \
-    "LightEngineComparisonBenchmark.(falco|minestom)" \
-    -p emissionMix=MIXED -p lightSources=8,64 -f 1 -wi 3 -i 5
-
-# Where a save spends its time, and how much of it is outside a lock.
-java -jar falco-benchmarks/build/libs/falco-benchmarks-*-jmh.jar ChunkSaveStageBenchmark
-```
-
-The first of those is the command line recorded for the loader table, and it passes no `-r`, which is
-what makes the "iterations of 2 s" recorded next to that table impossible to reconcile with the
-annotation. The second is a deliberate override of the annotation and a better configuration than it;
-the third is the annotation. The fourth carries no recorded settings at all, so what this page states
-for the save stages is what `ChunkSaveStageBenchmark` is annotated with: one fork, 5 warmup and 5
-measurement iterations of one second.
-
-If you want the numbers to be worth more than ours, raise the fork count. `-f 5` on any comparison
-benchmark costs five times the wall clock and produces the only kind of error bar that actually
-covers run-to-run variance [4][13]. Add `-prof gc` to any allocation claim [15]. The Gradle task
-writes `build/reports/jmh/results.json`, which [JMH Visualizer](https://jmh.morethan.io/) [16] reads
-in the browser without uploading it anywhere, if you want the same views from your own run.
-
-Two practical traps, both of which cost an hour the first time:
-
-- **JMH allows one instance at a time.** A crashed run leaves `/tmp/jmh.lock` behind, and every later
-  run fails with *"Another JMH instance might be running"*. Delete the file.
-- **Do not run two Gradle builds in the same checkout at once.** They corrupt `build/test-results`
-  and surface as `EOFException`, `NoClassDefFoundError` or a missing `jacoco/test.exec` — failures
-  that look like real breakage. `rm -rf build` and rerun.
+What a reproduction of yours establishes, and what it does not, is the subject of the rest of this
+page.
 
 ## What this all adds up to
 
@@ -913,7 +875,7 @@ of these is hard. None has been done.
    `net.minestom.server.instance.light.BlockLight#buildInternalQueue` and
    `net.minestom.server.instance.light.LightCompute#compute`. Established by reading the sources.
    <https://github.com/Minestom/Minestom>
-8. **[Light Engine](Light-Engine)**, this wiki. The six-scenario comparison against the built-in
+8. **[How the light engine works](Explanation-How-the-light-engine-works)**, this wiki. The six-scenario comparison against the built-in
    light engine, the stage breakdown, and the mixed-brightness table.
 9. **`JMHSample_08_DeadCode`**, OpenJDK JMH samples. Why the result of a measured method must be
    returned or consumed.
@@ -935,7 +897,7 @@ of these is hard. None has been done.
     prevalent methodologies, shows they can be misleading, and argues for statistically rigorous
     analysis over multiple VM invocations.
     DOI [10.1145/1297027.1297033](https://doi.org/10.1145/1297027.1297033)
-14. **[Anvil Chunk Loader](Anvil-Chunk-Loader)**, this wiki. A second, independent run of the
+14. **[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built)**, this wiki. A second, independent run of the
     region-file comparison, the two-fork ten-iteration control run at four threads, and the note that
     the magnitude of Minestom's collapse under contention is not understood.
 15. **`JMHSample_35_Profilers`**, OpenJDK JMH samples. On `-prof gc` and the normalised allocation

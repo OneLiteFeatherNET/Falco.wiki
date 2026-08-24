@@ -18,9 +18,9 @@ this repository compiles against: `settings.gradle.kts` declares `minestom` `wit
 takes it from `net.onelitefeather:mycelium-bom:1.7.2`, whose `dependencyManagement` pins exactly
 `2026.06.20-26.1.2`.
 
-Every measured figure below belongs to a table in [Benchmarking](Benchmarking) or
-[Measured Results](Measured-Results); what the `±` after a mean does and does not cover is stated
-once, in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
+Every measured figure below belongs to a table in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) or
+[Measured results](Reference-Measured-results); what the `±` after a mean does and does not cover is stated
+once, in [What a measurement here means](Explanation-What-a-measurement-here-means), and is not restated here.
 
 ---
 
@@ -39,7 +39,7 @@ once, in [Rationale: Measurement](Rationale-Measurement), and is not restated he
 ## What the built-in loader actually does
 
 Starting with the case for *not* writing this, because it is stronger than the comparison table in
-[Anvil Chunk Loader](Anvil-Chunk-Loader) makes it look.
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) makes it look.
 
 `net.minestom.server.instance.anvil.AnvilLoader` reads and writes the Anvil region format, resolves
 block and biome palettes against the server registries, restores heightmaps from NBT
@@ -141,9 +141,9 @@ is four separate runs), one fork with `-Xms1g -Xmx1g`, annotated 3 warmup and 5 
 iterations of 1 s — the iteration time actually used is not recorded — JMH 1.37, one 16-core machine
 recorded as **not idle**, no `results.json` committed. One fork: the `±` covers variance between
 iterations of one JVM, not between JVM launches — see
-[Rationale: Measurement](Rationale-Measurement). **This is the first of two runs of this benchmark**;
+[What a measurement here means](Explanation-What-a-measurement-here-means). **This is the first of two runs of this benchmark**;
 the second is tabulated in
-[Anvil Chunk Loader](Anvil-Chunk-Loader#measured-concurrent-readers-of-one-region-file) under the
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built#measured-concurrent-readers-of-one-region-file) under the
 same stated configuration, and its Minestom means differ from these by up to a factor of 47, in both
 directions. No row of one may be held against a row of the other.</sub>
 
@@ -184,7 +184,7 @@ thread count. For a server that is the worse of the two failures, because an unp
 latency is what a tick budget cannot absorb. Background load on the machine, which was not idle, is
 a candidate contributor to the width of those intervals and has not been ruled out.
 
-One further honesty note, recorded in [Anvil Chunk Loader](Anvil-Chunk-Loader) and worth repeating
+One further honesty note, recorded in [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) and worth repeating
 here: **the magnitude of the collapse is not explained.** Pure serialisation of a ~1 060 µs operation
 across four threads predicts roughly 4 200 µs, not 11 000, and certainly not the six-figure numbers
 at eight threads. Both operands of that estimate come from the table above, so it is derived inside
@@ -229,7 +229,7 @@ iterations of 1 s per the class annotation, JMH 1.37, one 16-core machine record
 `results.json` committed. **No `±` was recorded for any row**, so no significance rule can be applied
 to this table and no ratio taken from it is defensible; read the four values as magnitudes. One fork:
 the `±` that is missing would in any case have covered only variance inside one JVM — see
-[Rationale: Measurement](Rationale-Measurement).</sub>
+[What a measurement here means](Explanation-What-a-measurement-here-means).</sub>
 
 Three things about that table have to be said before it is used.
 
@@ -265,7 +265,7 @@ The 3 % rider does not survive in any form. The size cost is not one number eith
 16 distinct states, 4.56 % at 64, and **40.66 % at 1 024** — and it grows in step with the time
 advantage, so the cheap size and the flattering factor never occur together. The full sweep, both
 halves, is in
-[Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6).
+[Compression level 2 against level 6](Reference-Measured-results#compression-level-2-against-level-6).
 
 Three consequences of the split are worth stating explicitly, because each was a decision.
 
@@ -287,7 +287,7 @@ this loader exists to avoid. The alternative of deferring sector frees was rejec
 the contention back through a shared counter and grows the files, and the format has no compaction
 [4]. **Both rejections are arguments from the mechanism, not measured comparisons**: neither variant
 was built, so nobody here can say what either would have cost. The variants and the reasoning are set
-out in full in [Rationale: Concurrency](Rationale-Concurrency).
+out in full in [How the concurrency design works](Explanation-How-the-concurrency-design-works).
 
 **Save stage 1 takes the chunk's read lock, not its write lock.** Minestom holds the write lock across
 the entire serialisation (`AnvilLoader.java:420-519`); Falco holds the read lock only long enough to
@@ -521,14 +521,14 @@ public type of the package is `@ApiStatus.Experimental` [6].
    `palette` / `data` layout of a section.
 4. **[Project Status](Project-Status)** — the working record: the decision table, the defects found
    and fixed, and the claims that were investigated and refuted.
-5. **[Measured Results](Measured-Results)** — benchmark results with their conditions.
-6. **[Anvil Chunk Loader](Anvil-Chunk-Loader)** — the loader in detail: the twenty-row comparison
+5. **[Measured results](Reference-Measured-results)** — benchmark results with their conditions.
+6. **[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built)** — the loader in detail: the twenty-row comparison
    with the built-in loader, the error-handling contract, the logging schema and the explicit list of
    what the loader does not do. Falco sources referenced by member name live under
    https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/.
-7. **[Benchmarking](Benchmarking)** — benchmark methodology, what each benchmark measures, and the
+7. **[What the benchmarks establish](Explanation-What-the-benchmarks-establish)** — benchmark methodology, what each benchmark measures, and the
    standing caveats about what the numbers are not.
-   [Rationale: Measurement](Rationale-Measurement) carries the meaning of `±` and the per-class run
+   [What a measurement here means](Explanation-What-a-measurement-here-means) carries the meaning of `±` and the per-class run
    configurations. Benchmark sources:
    https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-benchmarks/src/jmh/java.
 8. **Hephaistos** — `RegionFile.kt`, named by Minestom's own `RegionFile` class javadoc

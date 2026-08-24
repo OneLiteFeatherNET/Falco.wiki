@@ -11,8 +11,8 @@ because a concurrency design is argued from mechanism and pinned by tests, not s
 
 Minestom is read at `2026.06.20-26.1.2`, the version this repository compiles against through
 `net.onelitefeather:mycelium-bom:1.7.2`. The measured tables quoted here are owned by
-[Rationale: Chunk Loading](Rationale-Chunk-Loading); what the `±` after a mean covers is stated once,
-in [Rationale: Measurement](Rationale-Measurement), and is not restated here.
+[Why a second Anvil loader](Explanation-Why-a-second-Anvil-loader); what the `±` after a mean covers is stated once,
+in [What a measurement here means](Explanation-What-a-measurement-here-means), and is not restated here.
 
 ## Contents
 
@@ -51,7 +51,7 @@ NBT tree without serialisation or compression 1 356 µs, NBT serialisation and z
 (a **derived** row, `codec` minus `codecWithoutCompression`), transfer 17 µs — which puts **about
 98 % of a save outside any lock**. None of those four rows carries a `±`, so none of them supports a
 ratio; the derivation and the caveats are in
-[Rationale: Chunk Loading](Rationale-Chunk-Loading#why-three-stages), which owns that table.
+[Why a second Anvil loader](Explanation-Why-a-second-Anvil-loader#why-three-stages), which owns that table.
 
 The read side is measured against Minestom directly, in µs/op [2]:
 
@@ -68,9 +68,9 @@ iterations of 1 s — earlier revisions of this page said 2 s, which is the iter
 `ChunkSaveComparisonBenchmark` and not of this class; the time actually passed on the command line
 was not recorded — JMH 1.37, one 16-core machine recorded as **not idle**, no `results.json`
 committed. One fork: the `±` covers variance between iterations of one JVM, not between JVM
-launches — see [Rationale: Measurement](Rationale-Measurement). **This is the first of two runs of
+launches — see [What a measurement here means](Explanation-What-a-measurement-here-means). **This is the first of two runs of
 this benchmark**; the second is tabulated in
-[Anvil Chunk Loader](Anvil-Chunk-Loader#measured-concurrent-readers-of-one-region-file) under the
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built#measured-concurrent-readers-of-one-region-file) under the
 same stated configuration, and its Minestom means differ from these by up to a factor of 47. No row
 of one may be held against a row of the other.</sub>
 
@@ -94,7 +94,7 @@ to 350×, a range rather than the point estimate of 271 that has been quoted, be
 half-width is 27 % of its mean. Even that range is a property of one session: the four-thread
 Minestom read has been measured at 11 021 ± 16 470 in the run tabulated above and at
 302 704 ± 674 429 in the second run recorded in
-[Anvil Chunk Loader](Anvil-Chunk-Loader#measured-concurrent-readers-of-one-region-file), so the
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built#measured-concurrent-readers-of-one-region-file), so the
 magnitude moves by more than an order of magnitude between sessions and only the direction and the
 loss of predictability reproduce. The mechanism behind the magnitude is not established either: pure
 serialisation of the 1 060 µs one-thread read in the table above, across four threads, predicts
@@ -404,12 +404,12 @@ What they do not establish is stated in the same spirit [1]:
 
 1. [Project Status](Project-Status), the working record: established facts, the five races and their
    failure rates, the decision table, and the open items.
-2. [Measured Results](Measured-Results), the measurements.
-3. [Anvil Chunk Loader](Anvil-Chunk-Loader), the loader in detail, including the twenty-row comparison
+2. [Measured results](Reference-Measured-results), the measurements.
+3. [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built), the loader in detail, including the twenty-row comparison
    with `AnvilLoader` and the second region-file benchmark run, whose figures differ from the ones
    tabulated here.
-4. [Benchmarking](Benchmarking), benchmark methodology, what each benchmark measures, and what its
-   numbers are not; [Rationale: Measurement](Rationale-Measurement) for the meaning of `±` and the
+4. [What the benchmarks establish](Explanation-What-the-benchmarks-establish), benchmark methodology, what each benchmark measures, and what its
+   numbers are not; [What a measurement here means](Explanation-What-a-measurement-here-means) for the meaning of `±` and the
    per-class run configurations. Sources:
    https://github.com/OneLiteFeatherNET/Falco/tree/main/falco-benchmarks/src/jmh/java.
 5. `falco-anvil/src/main/java/net/onelitefeather/falco/anvil/RegionFile.java` — `readRaw`,

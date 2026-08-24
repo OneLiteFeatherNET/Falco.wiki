@@ -1,21 +1,21 @@
-# Rationale
+# Documentation conventions
 
-Why Falco is built the way it is, and what the reasoning rests on. The rest of the documentation
-describes what the code does; these five documents record why it was done at all, which alternatives
-were rejected and for what reason, and where the argument is weaker than the headline figures
-suggest. They are written for someone deciding whether to trust this code — and for whoever here
-proposes to re-open one of these questions in a year. Where a limit, a defect or a case against the
-design exists, it is written down at the same length as the successes.
+How this wiki is organised, what an explanation page may claim, and which page owns which fact.
 
-This page is the index and the rulebook. It establishes nothing itself: it carries no measured
-number, cites no source, and every fact it refers to is owned by one of the five pages below or by
-the pages they draw their tables from. If a statement here and a statement there disagree, the other
-page is the one that is right.
+The wiki follows [Diátaxis](https://diataxis.fr): a page is a **tutorial** (learning by doing), a
+**how-to** (a task you already know you want), a **reference** (a value you look up), or an
+**explanation** (why it is built this way). No page serves two of those at once — where prose would
+have to switch mode, it links instead. `Project Status` and the `Research` pages sit outside the
+four on purpose: they are the operational record of the project, not documentation of the software.
 
-## What a rationale page may claim, and what it may not
+This page establishes nothing itself: it carries no measured number, cites no source, and every fact
+it refers to is owned by one of the pages below. If a statement here and a statement there disagree,
+the other page is the one that is right.
+
+## What an explanation page may claim, and what it may not
 
 Rationale is the easiest kind of documentation to fake, because a reason can be made to sound
-reasonable after the fact whatever it is actually resting on. The five pages below therefore label
+reasonable after the fact whatever it is actually resting on. The explanation pages therefore label
 every assertion as one of four kinds, and no sentence mixes two:
 
 | Kind | What it must carry | How a reader checks it |
@@ -42,9 +42,9 @@ rejection argued from a mechanism is a good reason and a weak measurement, and i
 first rather than dressed as the second.
 
 **No rationale page is where a number is first established.** Every measured figure quoted here
-belongs to a table in [Benchmarking](Benchmarking) or [Measured Results](Measured-Results) and is
+belongs to a table in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) or [Measured results](Reference-Measured-results) and is
 quoted with its conditions or with a link to them. The single authoritative statement of what the `±`
-after a JMH mean means lives in [Rationale: Measurement](Rationale-Measurement) and is linked from
+after a JMH mean means lives in [What a measurement here means](Explanation-What-a-measurement-here-means) and is linked from
 wherever it is needed rather than restated. Every table drawn from a one-fork benchmark carries that
 limit in its own provenance line rather than in a page footer, because a disclaimer is worth
 something only where the number is.
@@ -57,7 +57,7 @@ something only where the number is.
 the Minestom side of every comparison without any commit here. Each such claim names the file, the
 line and the member, so it can be checked in a minute and so it reads as analysis of a specific
 revision rather than as a verdict on another project. The same rule governs Starlight and Phosphor
-on [Lighting](Rationale-Lighting), with the qualification that those are cited by branch or tag
+on [Lighting](Explanation-Why-a-custom-light-engine), with the qualification that those are cited by branch or tag
 rather than by a published artifact version, and a branch moves.
 
 Four things a rationale page may therefore not do, stated as the prohibitions they are. It may not
@@ -69,48 +69,48 @@ project's behaviour with a verdict word unless the citation travels in the same 
 not omit the case where Falco loses: the losing rows, the ties and the regressions are on these
 pages on purpose, and a page that has one and does not show it is wrong, not concise.
 
-## Reading order and the division of labour
+## Who owns which fact
 
-Read [Measurement](Rationale-Measurement) first if you intend to quote a number from any of the
+Read [Measurement](Explanation-What-a-measurement-here-means) first if you intend to quote a number from any of the
 others; read the module page first if you are deciding whether to depend on a module. Each page owns
 a distinct set of claims and the others link to it rather than restating them.
 
-- [Chunk Loading](Rationale-Chunk-Loading) — Minestom already ships a working Anvil loader, so why is
+- [Chunk Loading](Explanation-Why-a-second-Anvil-loader) — Minestom already ships a working Anvil loader, so why is
   there a second one? Where the built-in parallelism is nominal rather than real, why the answer is
   a three-stage pipeline rather than a finer lock, why a failed read throws instead of reporting the
   chunk as absent, and the cases in which the built-in loader remains the better tool. **Owns** the
   loader comparison, the save-stage decomposition, and everything the Anvil format itself forces.
-- [Lighting](Rationale-Lighting) — Given that Minestom computes light, and that Starlight and Phosphor
+- [Lighting](Explanation-Why-a-custom-light-engine) — Given that Minestom computes light, and that Starlight and Phosphor
   exist, why does `falco-light` exist and why is its algorithm shaped as it is? The reason turns out
   to be structural rather than a benchmark, and most of the arguments that looked like reasons —
   including the widely quoted Starlight factors — did not survive being checked. **Owns** the light
   engine comparison and every claim about Starlight and Phosphor.
-- [Instances and Chunks](Rationale-Instances-And-Chunks) — Why `falco-instance` exists although it
+- [Why falco-instance exists](Explanation-Why-falco-instance-exists) — Why `falco-instance` exists although it
   claims no speed advantage over `InstanceContainer`. The four places where Minestom silently takes
   a different path for a foreign `Instance`, the chunk leak that is the whole argument for the
   module, and the things it deliberately refuses to do. **Owns** nothing measured: the module has no
   benchmark and the page says so rather than borrowing one.
-- [Concurrency](Rationale-Concurrency) — Why the region files are guarded by a per-entry seqlock, a
+- [Concurrency](Explanation-How-the-concurrency-design-works) — Why the region files are guarded by a per-entry seqlock, a
   usage count and a hard refusal after `close()`, rather than by the locks a reviewer would reach
   for first. Includes the five races that would all have failed silently, a sixth that only Windows
   could show, and why the stress tests run on platform threads. **Owns** the concurrency design and
   the defect record; it quotes the loader tables from Chunk Loading and does not own them.
-- [Measurement](Rationale-Measurement) — Falco claims factors; why should someone who did not run the
+- [Measurement](Explanation-What-a-measurement-here-means) — Falco claims factors; why should someone who did not run the
   benchmarks believe them? How the harness is built, which parameter values were chosen and why,
   and — at greater length than the flattering parts — which numbers are thin, which must never be
   quoted as a factor, and what it takes to re-run any of it yourself. **Owns** the meaning of `±`,
   the per-class run configurations, and the list of numbers that may not be quoted as ratios.
 
-Two of the five own no measurement. [Instances and Chunks](Rationale-Instances-And-Chunks) has no
-benchmark to own and quotes no measured table; [Concurrency](Rationale-Concurrency) reproduces the
-loader read table and points at [Chunk Loading](Rationale-Chunk-Loading) as its owner. The other
+Two of the five own no measurement. [Why falco-instance exists](Explanation-Why-falco-instance-exists) has no
+benchmark to own and quotes no measured table; [Concurrency](Explanation-How-the-concurrency-design-works) reproduces the
+loader read table and points at [Chunk Loading](Explanation-Why-a-second-Anvil-loader) as its owner. The other
 three follow one rule about the tables they do own: a table of measured values carries its own
 provenance line directly beneath it — class and methods, parameter values, thread count, forks,
 warmup and measurement iterations, JMH version, machine, commit or the absence of a run record, and
 the one-fork clause — because that is the only place a provenance line does any work.
 
-The measured tables themselves live in [Measured Results](Measured-Results), which owns every one of
-them, and in [Benchmarking](Benchmarking), which also says how to re-run them; the working record of
+The measured tables themselves live in [Measured results](Reference-Measured-results), which owns every one of
+them, and in [What the benchmarks establish](Explanation-What-the-benchmarks-establish), which also says how to re-run them; the working record of
 what was measured, what was investigated and refuted, and what is still open is
 [Project Status](Project-Status). Each of the five pages lists its own sources at the bottom; this
 page has none of its own because it makes no claim of its own.

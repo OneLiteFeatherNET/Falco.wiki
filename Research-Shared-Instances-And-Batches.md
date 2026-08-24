@@ -413,6 +413,6 @@ and [`FalcoLightingChunk`](https://github.com/OneLiteFeatherNET/Falco/blob/main/
 
 Related pages: the coupling sites this sweep extended are introduced in [Research: Instance
 Container](Research-Instance-Container); why `falco-instance` refuses what it refuses is in
-[Rationale: Instances and Chunks](Rationale-Instances-And-Chunks); the exclusivity between
+[Why falco-instance exists](Explanation-Why-falco-instance-exists); the exclusivity between
 `FalcoInstance` and `FalcoLightingChunk`, and a way out of it, are in [Instance
 Performance](Instance-Performance-Research).

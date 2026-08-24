@@ -29,11 +29,11 @@ repository.** They are kept because deleting a result is worse than labelling it
 They are not evidence of the same kind as a benchmark table, and no page in this wiki should quote
 one as if it were.
 
-That fixes the ordering. The measured record is [Benchmarking](Benchmarking) and
-[Measured Results](Measured-Results). The reasoning that rests on it is [Rationale](Rationale),
+That fixes the ordering. The measured record is [What the benchmarks establish](Explanation-What-the-benchmarks-establish) and
+[Measured results](Reference-Measured-results). The reasoning that rests on it is [the wiki index](Home),
 where every claim is labelled by how it was established. These pages sit below both. Where a research
 document and a rationale page disagree, the rationale page wins: [Rationale: Instances and
-Chunks](Rationale-Instances-And-Chunks) discards the 19.8× figure from [Research: Instance
+Chunks](Explanation-Why-falco-instance-exists) discards the 19.8× figure from [Research: Instance
 Container](Research-Instance-Container) as non-reproducible, and it is right to.
 
 ## The documents

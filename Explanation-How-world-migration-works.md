@@ -1,38 +1,18 @@
-# World migration
+# How world migration works
 
-`falco-migration` lifts a stored Anvil chunk from the version that wrote it to the version the
-server runs. It works on NBT read from disk and nothing else: it does not import Minestom, does not
-start a server and does not need one running, because migration is a step a server takes *before* it
-loads the chunks it is about to serve.
+Why a world older than the running server loses blocks quietly, what the migration engine does about
+it, why its backup cannot be switched off, and where the version numbers in its rules come from.
 
-Since [#50](https://github.com/OneLiteFeatherNET/Falco/pull/50) the loader can drive it. A world that
-predates the running server no longer loses what the server has renamed since.
-
-## Contents
-
-- [Status](#status)
-- [The problem this solves](#the-problem-this-solves)
-- [The two halves](#the-two-halves)
-- [The three modes](#the-three-modes)
-- [The backup](#the-backup)
-- [Why migration runs before the version guard](#why-migration-runs-before-the-version-guard)
-- [The rules, and where their numbers come from](#the-rules-and-where-their-numbers-come-from)
-- [What this does NOT do](#what-this-does-not-do)
-- [Testing](#testing)
-- [References](#references)
-
-## Status
+To act on this, see [[How-to Migrate a world from an older version]]; for the modes and floors as a
+table, [[Reference Migration modes]].
 
 > **Experimental.** Every public type of `net.onelitefeather.falco.migration` is annotated
 > `@ApiStatus.Experimental`, as are `ChunkMigrationMode` and `ChunkMigrator` in
-> `net.onelitefeather.falco.anvil`. Signatures and behaviour may still change in a minor release.
-
-**Off unless asked for.** A loader migrates nothing until a caller selects a mode. A deployment that
-puts no migration engine on the classpath carries no migration code at all.
-
-`falco-migration` has not been released yet, which is why it is the one module excluded from the
-`checkApiCompatibility` baseline check — see [Publishing](Publishing). The exclusion goes away with
-its first published version.
+> `net.onelitefeather.falco.anvil`.
+>
+> **Off unless asked for.** A deployment that puts no migration engine on the classpath carries no
+> migration code at all. `falco-migration` has not been released yet, which is why it is the one
+> module excluded from the `checkApiCompatibility` baseline check.
 
 ## The problem this solves
 
@@ -40,7 +20,7 @@ A world older than the running server loses whatever the server no longer knows 
 so quietly. The chain is short and every link is reasonable on its own:
 
 1. A block name that Minecraft has renamed no longer resolves in the registry.
-2. [`UnknownEntryPolicy`](Anvil-Chunk-Loader#replaceable-policies) substitutes air, and the loader
+2. [`UnknownEntryPolicy`](Reference-Replaceable-policies) substitutes air, and the loader
    logs the name **once for the entire world**.
 3. The loader stamps the current `DataVersion` onto every chunk it saves.
 
@@ -59,7 +39,7 @@ name in every chunk palette checked against the Minecraft 26.1.2 registry on 202
 | **blocks that would have decoded to air** | **260856** |
 
 <sub>An inventory of stored data, not a performance measurement — it belongs to no table on
-[Measured Results](Measured-Results). Method: each chunk's `sections[].block_states.palette[].Name`
+[Measured results](Reference-Measured-results). Method: each chunk's `sections[].block_states.palette[].Name`
 entries collected from the raw region files, then resolved through `Block.fromKey` on a started
 Minestom registry. Reproduce by pointing the same query at your own world; the figures are properties
 of that world, not of Falco.</sub>
@@ -94,7 +74,7 @@ public interface ChunkMigrator {
 
 The interface lives in `falco-anvil` rather than beside the engine because the dependency only runs
 one way — `falco-migration` depends on `falco-anvil`, so the reverse is impossible. This is the same
-shape as [`ChunkVersionPolicy` and `UnknownEntryPolicy`](Anvil-Chunk-Loader#replaceable-policies) and
+shape as [`ChunkVersionPolicy` and `UnknownEntryPolicy`](Reference-Replaceable-policies) and
 resolves through the same rules.
 [`FalcoChunkMigrator`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-migration/src/main/java/net/onelitefeather/falco/migration/FalcoChunkMigrator.java)
 is the adapter that registers the engine, and it holds no rules of its own.
@@ -102,19 +82,6 @@ is the adapter that registers the engine, and it holds no rules of its own.
 A loader told to migrate with no engine on the classpath **fails to build**. It does not start up and
 migrate nothing — that would hide the exact loss the mode was selected to prevent.
 
-## The three modes
-
-```java
-FalcoAnvilLoader.builder()
-    .migration(ChunkMigrationMode.IN_MEMORY)
-    .build(worldRoot, dimension);
-```
-
-| Mode | Translates | Writes to the world | Cost |
-| --- | --- | --- | --- |
-| `OFF` *(default)* | nothing | no | none; identical to before the option existed |
-| `IN_MEMORY` | on every read | **no** | paid again on every load of every outdated chunk |
-| `ON_DISK` | on every read | **yes** | paid once per chunk, then never again |
 
 `IN_MEMORY` costs time on the chunk loading path a player waits for, and it does not diminish with
 uptime the way a cache would: a chunk loaded, unloaded and loaded again is translated twice. What it
@@ -156,7 +123,7 @@ file this run may already have migrated would throw away the last untouched copy
 
 ## Why migration runs before the version guard
 
-The [version guard](Anvil-Chunk-Loader#the-version-floor) refuses a chunk below
+The [version guard](Explanation-The-chunk-version-guard#the-version-floor) refuses a chunk below
 `minimumDataVersion` and one still in the pre-1.18 `Level` layout. Migrating is precisely what turns
 such a chunk into one the guard accepts — the `UnfoldLevel` step moves the contents onto the root,
 and the engine stamps the target version.
@@ -198,19 +165,6 @@ between those versions, so the data cannot resolve it further.
 The test for that rule asserts the boundary with the two measured versions rather than round numbers,
 so moving `since()` off its evidence fails it.
 
-## What this does NOT do
-
-- **No downgrade.** The engine lifts a chunk forward. Going back is a projection with a substitution
-  policy the upgrade path has no use for, and it is not built.
-- **Nothing below Minecraft 1.13.** `DataVersion` under `1519` predates the flattening and holds
-  numeric block ids these types do not speak. Such a chunk is declined, not attempted.
-- **No entities, and no Bedrock.** The engine covers blocks, biomes and block entities. Bedrock is a
-  different storage format entirely and is out of scope; see [Project Status](Project-Status).
-- **No command line tool yet.** The engine and the loader option exist; a standalone converter does
-  not.
-- **It cannot invent a rule it does not have.** Migration only fixes renames someone has written
-  down. An unknown block with no rule still becomes air, and still gets exactly one log line.
-
 ## Testing
 
 - `ChunkMigrationModeTest` (`falco-anvil`) drives all three modes against real region files and the
@@ -233,11 +187,15 @@ and by no other. See [Contributing](Contributing) for why that step is not optio
 
 ## References
 
+
 - [`ChunkMigrationMode`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkMigrationMode.java)
   and [`ChunkMigrator`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-anvil/src/main/java/net/onelitefeather/falco/anvil/ChunkMigrator.java)
 - [`ChunkMigration`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-migration/src/main/java/net/onelitefeather/falco/migration/ChunkMigration.java),
   [`BlockStateRules`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-migration/src/main/java/net/onelitefeather/falco/migration/BlockStateRules.java)
   and [`WorldLayout`](https://github.com/OneLiteFeatherNET/Falco/blob/main/falco-migration/src/main/java/net/onelitefeather/falco/migration/WorldLayout.java)
-- [Anvil Chunk Loader](Anvil-Chunk-Loader) — the loader this plugs into, its version floor and its
+- [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) — the loader this plugs into, its version floor and its
   other two policies
 - [Project Status](Project-Status) — what is open, and what was investigated and not built
+
+Related: [[Explanation The chunk version guard]] · [[Explanation Scope and non-goals]] ·
+[[Reference Migration modes]]

@@ -2,25 +2,25 @@
 
 The complete record of what was built, what was measured, what was measured and then rejected, and
 what is still open. This is the evidence base the shorter pages summarise; the measured tables it
-rests on are [Measured Results](Measured-Results), where every table carries the benchmark class and
+rests on are [Measured results](Reference-Measured-results), where every table carries the benchmark class and
 method it came from, its parameters and the configuration of the run that produced it, so that a row
 can be traced to its source without guessing. It deliberately explains nothing — how the loader and
-the engine work is [Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine), and how
+the engine work is [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) and [How the light engine works](Explanation-How-the-light-engine-works), and how
 the project is built and released is [Contributing](Contributing) — and it is written for someone
 auditing the claims rather than for someone using the library.
 
 **Where a measured table appears on more than one page, the copy under
-[Measured](Measured-Results#measured) is the one that is right**, and a correction is made there
+[Measured](Reference-Measured-results#measured) is the one that is right**, and a correction is made there
 first and propagated outwards. The exception is stated on the page that holds it:
-[Anvil Chunk Loader](Anvil-Chunk-Loader) publishes two runs of the loader table that appear nowhere
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) publishes two runs of the loader table that appear nowhere
 else. The same holds for the count
 of cross-run repeats, which is stated under
-[Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with).
+[Against the engine Minestom ships with](Reference-Measured-results#against-the-engine-minestom-ships-with).
 
 > **Read this before quoting a number.** Everything measured here comes from *one* machine, on *one*
 > JVM, under *one* load, and none of it is an absolute statement about either implementation. What
-> the `±` covers is defined once in [Rationale: Measurement](Rationale-Measurement); how to re-run
-> any of it is in [Benchmarking](Benchmarking).
+> the `±` covers is defined once in [What a measurement here means](Explanation-What-a-measurement-here-means); how to re-run
+> any of it is in [What the benchmarks establish](Explanation-What-the-benchmarks-establish).
 
 `./gradlew build` is green. The test counts behind that, and the command that reproduces them, are
 under [What is in the branch](#what-is-in-the-branch).
@@ -41,9 +41,9 @@ predominantly one kind, and where a section mixes them the individual sentence s
 
 | Kind | Where it lives | What it is worth |
 | --- | --- | --- |
-| **Measured** | [Measured](Measured-Results#measured) | A JMH number with a named class, method, parameters and run configuration. Bounded by the `±` and by the conditions in the provenance line beneath its table. |
+| **Measured** | [Measured](Reference-Measured-results#measured) | A JMH number with a named class, method, parameters and run configuration. Bounded by the `±` and by the conditions in the provenance line beneath its table. |
 | **Structural** | [Facts that cost real effort to establish](#facts-that-cost-real-effort-to-establish), [Decisions that shape everything else](#decisions-that-shape-everything-else), [Defects found and fixed](#defects-found-and-fixed) | A property of the source that a reader can check by opening a named file, type or member. Not subject to run-to-run variance at all, and therefore the more durable of the two. |
-| **Design intent** | [Where things live](#where-things-live), the prose under each [Measured](Measured-Results#measured) table | What a construct exists for. Never an outcome, and never evidence that the outcome was achieved. |
+| **Design intent** | [Where things live](#where-things-live), the prose under each [Measured](Reference-Measured-results#measured) table | What a construct exists for. Never an outcome, and never evidence that the outcome was achieved. |
 | **Open or unverified** | [Open](#open), and every `TODO(maintainer)` comment in the source of this page | Either not built, or stated without a source that a reader can reach. Marked rather than dropped, so that the gap is visible. |
 
 ## Contents
@@ -62,7 +62,7 @@ predominantly one kind, and where a section mixes them the individual sentence s
 - [Documents](#documents)
 - [References](#references)
 
-Two parts of this record have pages of their own. [Measured Results](Measured-Results) carries the
+Two parts of this record have pages of their own. [Measured results](Reference-Measured-results) carries the
 measurement environment and every published table with its provenance line, the environment first
 and the optimisations the tables produced last. [Contributing](Contributing) carries the versions
 the build declares, the everyday Gradle commands, the conventions the build enforces, what a push to
@@ -93,7 +93,7 @@ payload read, the decompression **and** the NBT parse (`:67-92`, parse at `:88`)
 therefore largely nominal for chunks that share a region file — a claim anyone can check by opening
 that file at that version, without running anything. Moving the CPU work out of the lock rather than
 starting more threads is what the three-stage pipeline below exists for; whether it pays is a
-separate, measured question, answered under [Measured](Measured-Results#measured).
+separate, measured question, answered under [Measured](Reference-Measured-results#measured).
 
 ## Facts that cost real effort to establish
 
@@ -244,7 +244,7 @@ is left as it was; what replaced it is here.
 These were explicit calls, not defaults. Changing one means revisiting the work that followed it.
 The *Why* column is a mixture of structural argument and measurement; where a cell rests on a number,
 the number's source is named in the cell and the table it comes from is under
-[Measured](Measured-Results#measured).
+[Measured](Reference-Measured-results#measured).
 
 | Decision | Choice | Why |
 | --- | --- | --- |
@@ -254,7 +254,7 @@ the number's source is named in the cell and the table it comes from is under
 | Own `InstanceContainer` | **Not built.** An own `Instance` was, in `falco-instance` | Subclassing the container is closed — its lifecycle hooks are `protected` members of Minestom's package. Extending `Instance` makes the barrier visible once, at the chunk. No speed is claimed either way: the tick parallelism lives in the global `ThreadDispatcher` |
 | Light `Light` implementation | **Not built** — results handed over via `Light#set` | Avoids the `@ApiStatus.Internal` calculation methods and the `Section.clone()` trap |
 | Read failure | Throws, never returns `null` | `null` means "absent", so the server regenerates and overwrites real data on the next save |
-| Compression level | 2 (`ChunkCompression.DEFAULT_LEVEL`), not the platform default 6 | Two figures, of different weight. Structural: everything a chunk save compresses runs outside every lock (`FalcoAnvilLoader#snapshot` releases the chunk read lock before `encodeSection`), so the level trades file size against wall time and nothing else. Measured: neither half of the trade is one number — the time advantage runs from unresolvable at one distinct state to 2.96× at 1 024, the size cost from 0.08 % to 40.66 % across the same sweep, and they move together, so a cheap size and a large factor never occur at the same parameter value ([Compression level 2 against level 6](Measured-Results#compression-level-2-against-level-6)) |
+| Compression level | 2 (`ChunkCompression.DEFAULT_LEVEL`), not the platform default 6 | Two figures, of different weight. Structural: everything a chunk save compresses runs outside every lock (`FalcoAnvilLoader#snapshot` releases the chunk read lock before `encodeSection`), so the level trades file size against wall time and nothing else. Measured: neither half of the trade is one number — the time advantage runs from unresolvable at one distinct state to 2.96× at 1 024, the size cost from 0.08 % to 40.66 % across the same sweep, and they move together, so a cheap size and a large factor never occur at the same parameter value ([Compression level 2 against level 6](Reference-Measured-results#compression-level-2-against-level-6)) |
 | Reader safety in `RegionFile` | Per-entry seqlock | A `ReadWriteLock` would block every reader of a region for the length of a payload write, which is the one thing this loader gains over Minestom's; deferred free brings the contention back through a shared counter and grows the files |
 | Region handle lifetime | Usage count, not a retry | A retry only narrows the window and has to be repeated at every call site; counting accesses removes the case instead. The cost is that the open-handle cap now bounds the cache rather than the descriptors |
 | Use after `close()` | Throws | Ignoring it loses data during shutdown, and waiting is impossible — Minestom owns the load tasks, so there is nothing to wait on |
@@ -334,7 +334,7 @@ chunk works on any `Instance`, including the `InstanceContainer` the server ship
 
 Integration with the map provider of [Aves](https://github.com/OneLiteFeatherNET/Aves) happens
 through its `ChunkLoaderFactory`, which is a functional interface — neither library depends on the
-other. The usage side of that is in [Anvil Chunk Loader](Anvil-Chunk-Loader).
+other. The usage side of that is in [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built).
 
 Reading order for someone new: `RegionFile` (the byte container), then `FalcoAnvilLoader`
 (the three stages), then `SectionOpacity` and `ChunkLightPropagator` for the light side, and
@@ -347,12 +347,12 @@ Two sets of charts exist and they are not equivalent.
 
 **The four committed charts** are generated by
 [`docs/charts/generate.mjs`](https://github.com/OneLiteFeatherNET/Falco/blob/main/docs/charts/generate.mjs)
-and are rendered on [Benchmarking](Benchmarking). The generator is the authority for what each bar
+and are rendered on [What the benchmarks establish](Explanation-What-the-benchmarks-establish). The generator is the authority for what each bar
 holds: the values are literals in that file, so a reader can compare a bar against the table it
 claims to draw without running anything. The tables they draw are `loader-contention` (from
-[The region file against the one Minestom ships with](Measured-Results#the-region-file-against-the-one-minestom-ships-with)),
+[The region file against the one Minestom ships with](Reference-Measured-results#the-region-file-against-the-one-minestom-ships-with)),
 `light-engine` and `light-engine-mixed` (from the two light comparison tables) and `save-stages` (from
-[Where the time goes when saving a chunk](Measured-Results#where-the-time-goes-when-saving-a-chunk)).
+[Where the time goes when saving a chunk](Reference-Measured-results#where-the-time-goes-when-saving-a-chunk)).
 
 The generator carries the same rule the tables do: where a table refuses a factor, no bar may print
 one. `loader-contention` therefore draws two rows rather than four — the four- and eight-thread rows
@@ -364,14 +364,14 @@ nothing cannot look like a pair that does.
 
 The `save-stages` chart is the one to read against the caveat that travels with its table: its four
 segments are 64, 1 356, 2 701 and 17 µs and its subtitle states the 4 138 µs total, which is the sum
-[Where the time goes when saving a chunk](Measured-Results#where-the-time-goes-when-saving-a-chunk)
+[Where the time goes when saving a chunk](Reference-Measured-results#where-the-time-goes-when-saving-a-chunk)
 declines to turn into percentages until `full()` is published. The generator labels the third
 segment *NBT serialisation and zlib* and marks it derived, matching the table rather than the label
 the row used to carry.
 
 **Four further charts** were produced from these measurements outside this repository and are not
 publicly readable, so nothing on this page depends on them. Every number behind them is in the tables
-under [Measured](Measured-Results#measured).
+under [Measured](Reference-Measured-results#measured).
 
 | Chart | Shows |
 | --- | --- |
@@ -382,9 +382,9 @@ under [Measured](Measured-Results#measured).
 
 A `results.json` from a JMH run feeds [JMH Visualizer](https://jmh.morethan.io/) directly if you want
 the same views from a run of your own. **No `results.json` from any run behind this page has been
-committed**, so the charts and the tables under [Measured](Measured-Results#measured) are currently
+committed**, so the charts and the tables under [Measured](Reference-Measured-results#measured) are currently
 the only published form of those runs — see
-[Measurement environment](Measured-Results#measurement-environment).
+[Measurement environment](Reference-Measured-results#measurement-environment).
 
 ---
 
@@ -397,7 +397,7 @@ the only published form of those runs — see
 | `falco-anvil` | 26 | 22 classes, 276 tests | Reads and writes Anvil region files, replacing `AnvilLoader` |
 | `falco-light` | 15 | 22 classes, 223 tests | Computes block light and sky light for a chunk, and keeps it current on its own |
 | `falco-instance` | 16 | 29 classes, 259 tests | An `Instance` and its `Chunk`, with a lifecycle that runs for a foreign instance |
-| `falco-migration` | 19 | 8 classes, 79 tests | Lifts a stored chunk from the version that wrote it to the one the server runs — see [World Migration](World-Migration) |
+| `falco-migration` | 19 | 8 classes, 79 tests | Lifts a stored chunk from the version that wrote it to the one the server runs — see [How world migration works](Explanation-How-world-migration-works) |
 | `falco-demo` | 19 | 18 classes, 167 tests | Not published. A runnable comparison of the two loaders on a world the user supplies |
 | `falco-archunit` | — | 7 classes, 48 tests | Not published, and holds no sources of its own. The architecture rules, which see the other modules only as compiled classes |
 | `falco-benchmarks` | 35 files | — | Not published. Benchmarks, in their own source set, never run during a build |
@@ -506,7 +506,7 @@ Five properties of the cycle that are decisions rather than details:
   across the border is derived again by every pass anyway. A change that cannot be placed — a chunk
   generated, loaded, or written past `setBlock` — is reported as unknown and lit from the block
   states, which is what every change did before. The measured effect is under
-  [Measured](Measured-Results#measured).
+  [Measured](Reference-Measured-results#measured).
 - **An area has an upper bound, and the bound is not optional.** One `ChunkLightState` is roughly
   100 KB at the height of an overworld chunk, so sixteen chunks plus their ring is a few megabytes of
   working memory per pass — and every chunk of an area is also read and turned into opacity tables
@@ -547,7 +547,7 @@ overworld, where 62.24 % of sections hold nothing, most of that is paid for air.
 materialises a section on the first write into it, builds a heightmap on the first question, and
 shares one flyweight across every empty section: **25 objects, 840 bytes, −87.7 %**. The full tables,
 including what a *filled* chunk does not save and how many sections each operation materialises, are
-in [Counted](Measured-Results#counted). No timing claim goes with any of it.
+in [Counted](Reference-Measured-results#counted). No timing claim goes with any of it.
 
 **`FalcoInstance` delegates rather than does.** It had grown to 1 119 lines covering the registry,
 loading, block writing, generation and persistence at once. It now holds exactly four collaborators —
@@ -840,7 +840,7 @@ worth quoting on its own.</sub>
 This entry used to say the tables were "the largest remaining cost block by a wide margin". That was
 written before `69381af`, which took the per-section table from 31.33 µs to 8.07 µs and left
 `propagate` as the dominant stage at 31.41 µs — the two rows are in
-[Light Engine](Light-Engine), and this entry was not pulled along with them. The mechanism proposed
+[How the light engine works](Explanation-How-the-light-engine-works), and this entry was not pulled along with them. The mechanism proposed
 below is sound; the ranking was not.
 
 `propagate` has since moved again, downwards: #28 resolves the opposite face once at class load
@@ -1018,12 +1018,12 @@ misleading half of the report standing.
   heightmap. Measured at 79.3 → 55.1 µs in the rebuild, with byte identity verified over 240 worlds.
   An *update* no longer does this — `ChunkLightState` keeps the height at which each column stops the
   sky and walks only the column that moved, which is most of why the incremental sky figure under
-  [Measured](Measured-Results#measured) is the larger of the two gains — but every propagation that
+  [Measured](Reference-Measured-results#measured) is the larger of the two gains — but every propagation that
   starts from block states
   still pays it.
 - `SectionOpacity` still builds its table unconditionally for non-uniform sections. Since `69381af`
   that costs 8.07 µs instead of 31.33, measured in
-  [Where the time goes in the light path](Measured-Results#where-the-time-goes-in-the-light-path)
+  [Where the time goes in the light path](Reference-Measured-results#where-the-time-goes-in-the-light-path)
   and carrying no
   interval there, and the empty section with one source is no longer the row
   that loses — but the table is still built whether or not it is read more than once. The same waste
@@ -1102,7 +1102,7 @@ here and nowhere else.
 | Subject | On what basis | Verdict |
 | --- | --- | --- |
 | **Palette** | Structural, verified with `javac` and at runtime | Impossible. `sealed interface Palette permits PaletteImpl` is a hard compiler error, and `Section` is a record holding that exact type. |
-| **`InstanceContainer`** | Structural for the "possible" half, measured for the "pointless" half | Possible but pointless **as asked**. It compiles and runs, but four `instanceof InstanceContainer` sites silently take another path for a foreign type, and the tick parallelism the request targeted lives in the global `ThreadDispatcher`, not in the container. `falco-instance` was built later for a different reason and **still claims none of the speed the original question was about**. What it has since gained is a memory result rather than a throughput one: a chunk that allocates sections on demand retains 25 objects and 840 bytes against 192 and 6 848 — see [Instance](#instance) above and [Counted](Measured-Results#counted). The verdict on the original question is unchanged, because that question was about time. |
+| **`InstanceContainer`** | Structural for the "possible" half, measured for the "pointless" half | Possible but pointless **as asked**. It compiles and runs, but four `instanceof InstanceContainer` sites silently take another path for a foreign type, and the tick parallelism the request targeted lives in the global `ThreadDispatcher`, not in the container. `falco-instance` was built later for a different reason and **still claims none of the speed the original question was about**. What it has since gained is a memory result rather than a throughput one: a chunk that allocates sections on demand retains 25 objects and 840 bytes against 192 and 6 848 — see [Instance](#instance) above and [Counted](Reference-Measured-results#counted). The verdict on the original question is unchanged, because that question was about time. |
 | **Light engine** | Measured, but by a standalone probe rather than by this suite — the load-path breakdown in [Research: Light Engine](Research-Light-Engine) put the two workloads that a faster engine touches at 2.2 ms per relit chunk and 0.586 ms per block placement, against 0 % for loading a pre-lit world. That probe recorded no machine, no run configuration and no uncertainty, and cannot be re-run from this repository; [Research](Research) says so of every number in those documents. What the figures established is which workload to look at, not how much was there to win | Possible and worth it — this is what was built. |
 
 The recurring lesson: **sealed-ness decides whether it is possible, and the profile decides whether
@@ -1123,9 +1123,9 @@ again.
 | --- | --- | --- |
 | **Starlight, wholesale** | Structural, by reading `SWMRNibbleArray` and the vanilla storage it replaces | Nothing left to take. The push-instead-of-pull BFS is already here, and the remainder of Starlight's gain is specific to how vanilla stores light. |
 | **Bit-slicing light levels across voxels** | Neither. **Nothing was measured and nothing structural rules it out** | No precedent in any engine, so it would be an original design with an unproven benefit and no reference implementation to compare against. This is a decision not to spend the effort, not a finding. |
-| **Parallelising the BFS of a single chunk** | Measured, from the round of investigation that produced the 50–150 µs figure — a probe figure with no recorded machine or configuration, like every number in [Research](Research). It does not have to carry on its own: the order of magnitude is confirmed by every published row of [Against the engine Minestom ships with](Measured-Results#against-the-engine-minestom-ships-with), whose twelve *Falco after* and *Minestom* cells put one section's whole light path between 39.3 and 206.6 µs/op, every one of them with a half-width under 5 % of its own mean | Not worth it. Handing a unit of work that size to another thread costs more than it saves. Minestom parallelises across chunks, which is the right granularity. |
+| **Parallelising the BFS of a single chunk** | Measured, from the round of investigation that produced the 50–150 µs figure — a probe figure with no recorded machine or configuration, like every number in [Research](Research). It does not have to carry on its own: the order of magnitude is confirmed by every published row of [Against the engine Minestom ships with](Reference-Measured-results#against-the-engine-minestom-ships-with), whose twelve *Falco after* and *Minestom* cells put one section's whole light path between 39.3 and 206.6 µs/op, every one of them with a half-width under 5 % of its own mean | Not worth it. Handing a unit of work that size to another thread costs more than it saves. Minestom parallelises across chunks, which is the right granularity. |
 | **Vector API** | Structural, and about packaging rather than performance | Ruled out regardless of what it might buy: without `--add-modules jdk.incubator.vector` `javac` refuses, with it the runtime prints an unsuppressable warning, and a JAR manifest has no attribute to carry the flag — so every consumer would have to set it. **No performance measurement was taken, and none would change the answer.** |
-| **A bucket queue (Dial)** | Measured in the standalone rebuild only — **no JMH measurement of a bucket queue exists** | No longer undecided for lack of an instrument. The rebuild puts it at 5–7 % *slower* with sources of equal brightness and 32–36 % faster with mixed brightness; both are rebuild figures, so directions rather than factors. Since `0e8fbb5` the JMH suite produces the mixed case as well: in [With sources of mixed brightness](Measured-Results#with-sources-of-mixed-brightness) the two rows with solid blocks keep a supported lead of about 1.7×, while both open-sky rows fall to overlapping intervals, which is where a bucket queue would be expected to help. The prerequisite is met; the change itself is still not made. |
+| **A bucket queue (Dial)** | Measured in the standalone rebuild only — **no JMH measurement of a bucket queue exists** | No longer undecided for lack of an instrument. The rebuild puts it at 5–7 % *slower* with sources of equal brightness and 32–36 % faster with mixed brightness; both are rebuild figures, so directions rather than factors. Since `0e8fbb5` the JMH suite produces the mixed case as well: in [With sources of mixed brightness](Reference-Measured-results#with-sources-of-mixed-brightness) the two rows with solid blocks keep a supported lead of about 1.7×, while both open-sky rows fall to overlapping intervals, which is where a bucket queue would be expected to help. The prerequisite is met; the change itself is still not made. |
 
 ---
 
@@ -1133,12 +1133,12 @@ again.
 
 | Page | Contents |
 | --- | --- |
-| [Measured Results](Measured-Results) | The measurement environment, and every published table with the provenance line that states its conditions |
+| [Measured results](Reference-Measured-results) | The measurement environment, and every published table with the provenance line that states its conditions |
 | [Contributing](Contributing) | The declared versions, the Gradle commands, the conventions the build enforces, and what a push to `main` publishes |
-| [Anvil Chunk Loader](Anvil-Chunk-Loader) | Usage, architecture, 20-row comparison with the built-in loader, limits |
-| [Light Engine](Light-Engine) | Usage, design, where resources are saved, limits |
-| [Benchmarking](Benchmarking) | How to run the benchmarks and what each measures |
-| [Rationale: Measurement](Rationale-Measurement) | What the `±` means, what one fork does and does not cover, and why the numbers on this page are believable at the precision they are stated |
+| [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) | Usage, architecture, 20-row comparison with the built-in loader, limits |
+| [How the light engine works](Explanation-How-the-light-engine-works) | Usage, design, where resources are saved, limits |
+| [What the benchmarks establish](Explanation-What-the-benchmarks-establish) | How to run the benchmarks and what each measures |
+| [What a measurement here means](Explanation-What-a-measurement-here-means) | What the `±` means, what one fork does and does not cover, and why the numbers on this page are believable at the precision they are stated |
 | [Research](Research) | The research documents, how each was produced, and how much weight its findings carry — the structural ones do, the probe numbers do not |
 
 ## References
@@ -1147,7 +1147,7 @@ Sources for the claims on this page, all readable without running anything.
 
 - Benchmark conditions — the annotations each benchmark class declares, and the command-line
   overrides some runs used instead, are cited beside the tables they belong to, under
-  [References](Measured-Results#references).
+  [References](Reference-Measured-results#references).
 - Build and dependency wiring —
   [`settings.gradle.kts`](https://github.com/OneLiteFeatherNET/Falco/blob/main/settings.gradle.kts)
   for the version catalog and the seven modules,
@@ -1155,10 +1155,10 @@ Sources for the claims on this page, all readable without running anything.
   for the JMH configuration, `check` depending on `compileJmhJava` and nothing depending on `jmh`.
 - Byte identity between the two light engines — the test that runs the 54 scenarios on every build,
   and the check the benchmark performs before each trial, are cited under
-  [References](Measured-Results#references).
+  [References](Reference-Measured-results#references).
 - Chart data —
   [`docs/charts/generate.mjs`](https://github.com/OneLiteFeatherNET/Falco/blob/main/docs/charts/generate.mjs),
   where every bar is a literal that can be compared against the table it claims to draw.
 - The citation convention this page follows for Minestom and for Falco is stated under
-  [References](Measured-Results#references), and the reason the two differ is in
-  [Anvil Chunk Loader](Anvil-Chunk-Loader).
+  [References](Reference-Measured-results#references), and the reason the two differ is in
+  [How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built).

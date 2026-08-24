@@ -10,8 +10,8 @@ was built, and they still say "would" and "should" throughout. What was built fr
 [#16](https://github.com/OneLiteFeatherNET/Falco/pull/16), and it departs from the page in three
 places — question 13, the mutability of the anvil builder, and step 6 of the sequence — each marked
 in a quote box where it happens. Where the page and the code disagree, the code wins. For what can
-actually be called, see [Installation](Installation),
-[Anvil Chunk Loader](Anvil-Chunk-Loader) and [Light Engine](Light-Engine).
+actually be called, see [Add Falco to your build](How-to-Add-Falco-to-your-build),
+[How the Anvil loader is built](Explanation-How-the-Anvil-loader-is-built) and [How the light engine works](Explanation-How-the-light-engine-works).
 
 **Revision 2.** The page argues throughout against a revision 1 that is not published here, and marks
 every place where revision 1 was wrong. All path:line references are relative to the repository root

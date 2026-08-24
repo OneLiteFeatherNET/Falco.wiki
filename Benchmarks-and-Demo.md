@@ -3,7 +3,7 @@
 The build wiring of the two modules that are never published: why they exist as separate modules,
 what depends on what, and which tasks they add. This page is about the build files only. What the
 benchmarks measure, under which conditions, and what the numbers do and do not license anyone to
-conclude is in [Benchmarking](Benchmarking) and [Rationale: Measurement](Rationale-Measurement) —
+conclude is in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) and [What a measurement here means](Explanation-What-a-measurement-here-means) —
 nothing on this page restates a measurement, and no number here is a result.
 
 The two files are
@@ -91,11 +91,11 @@ changes nothing today; it is there to keep a test source set added later out of 
 rather than to fix a problem that exists.
 
 A full `./gradlew :falco-benchmarks:jmh` run executes every `@Benchmark` method at every combination
-of its `@Param` values — the inventory is in [Benchmarking](Benchmarking) — which is far more than
+of its `@Param` values — the inventory is in [What the benchmarks establish](Explanation-What-the-benchmarks-establish) — which is far more than
 anybody wants while working on one of them. `-Pjmh.include='BitPackerBenchmark.pack'` narrows the run
 to a regular expression without editing this file. The two output files land under
 `falco-benchmarks/build/reports/jmh/`; neither is committed to the repository, which is why
-[Rationale: Measurement](Rationale-Measurement) lists the raw run records as a reproducibility gap
+[What a measurement here means](Explanation-What-a-measurement-here-means) lists the raw run records as a reproducibility gap
 rather than pointing at a file here.
 
 Finally, the benchmark sources are compiled by a normal build and executed by none:
@@ -119,7 +119,7 @@ world. It is deliberately absent from the root build's publish list, for the sam
 `falco-benchmarks`: it is a tool for someone who wants to check the loader's behaviour on their own
 hardware, not something a consumer of the library should ever resolve as a dependency. What a run of
 it produces is not a JMH result and is not comparable with anything in
-[Benchmarking](Benchmarking).
+[What the benchmarks establish](Explanation-What-the-benchmarks-establish).
 
 ```kotlin
 dependencies {

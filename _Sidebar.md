@@ -1,58 +1,80 @@
-**[Falco](Home)**
+### [Falco](Home)
 
-***
+**Getting started**
+* [[Tutorial Load your first world with Falco]]
 
-**Start here**
+**How-to guides**
+* [[How-to Add Falco to your build]]
+* [[How-to Load an Anvil world]]
+* [[How-to Compute light for a loaded world]]
+* [[How-to Keep chunk light up to date automatically]]
+* [[How-to Use FalcoInstance instead of InstanceContainer]]
+* [[How-to Migrate a world from an older version]]
+<details><summary>four more</summary>
 
-- [Quick start (README)](https://github.com/OneLiteFeatherNET/Falco#quick-start)
-- [Installation](Installation)
-- [Anvil Chunk Loader](Anvil-Chunk-Loader)
-- [Light Engine](Light-Engine)
-- [Instances and Chunks](Instances-And-Chunks) — the third module, `falco-instance`
-- [World Migration](World-Migration) — the fourth module, `falco-migration`
+* [[How-to Replace the version and unknown-entry policies]]
+* [[How-to Build Falco from source]]
+* [[How-to Run the JMH benchmark suite]]
+* [[How-to Reproduce a published measurement]]
 
-**The measured record**
+</details>
 
-- [Measured Results](Measured-Results) — every measured table, with the run behind each one
-- [Benchmarking](Benchmarking)
-- [Project Status](Project-Status)
-- [Rationale: Measurement](Rationale-Measurement)
+**Reference**
+* [[Reference Modules and coordinates]]
+* [[Reference Supported versions]]
+* [[Reference Measured results]]
+<details><summary>six more</summary>
 
-**Why it is built this way**
+* [[Reference API surface and stability]]
+* [[Reference Replaceable policies]]
+* [[Reference Migration modes]]
+* [[Reference Exceptions and faults]]
+* [[Reference Logging]]
+* [[Reference Benchmark catalogue]]
 
-- [Rationale](Rationale) — the index for the five rationale pages
-  <details><summary>the five</summary>
+</details>
 
-  - [Chunk Loading](Rationale-Chunk-Loading)
-  - [Lighting](Rationale-Lighting)
-  - [Instances and Chunks](Rationale-Instances-And-Chunks)
-  - [Concurrency](Rationale-Concurrency)
-  - [Measurement](Rationale-Measurement)
+**Background**
+* [[Explanation Choosing between Falco and the built-in loader]]
+* [[Explanation Scope and non-goals]]
+* [[Explanation When light computation actually runs]]
+* [[Explanation What a measurement here means]]
+<details><summary>nine more</summary>
 
-  </details>
-- [Research](Research) — the index for the investigations
-  <details><summary>the six</summary>
+* [[Explanation Choosing between FalcoInstance and InstanceContainer]]
+* [[Explanation How the Anvil loader is built]]
+* [[Explanation How the light engine works]]
+* [[Explanation How the concurrency design works]]
+* [[Explanation How world migration works]]
+* [[Explanation The chunk version guard]]
+* [[Explanation Why a second Anvil loader]]
+* [[Explanation Why a custom light engine]]
+* [[Explanation Why falco-instance exists]]
+* [[Explanation Comparing the light engine with Minestoms]]
+* [[Explanation What the benchmarks establish]]
 
-  - [Exception Hierarchy](Research-Exception-Hierarchy)
-  - [Instance Container](Research-Instance-Container)
-  - [Light Engine](Research-Light-Engine)
-  - [Shared Instances and Batches](Research-Shared-Instances-And-Batches)
-  - [Instance Performance](Instance-Performance-Research)
-  - [Fluent API](Research-Fluent-API) — a record, not a reference
+</details>
 
-  </details>
+**Project record**
+* [[Project Status]]
+* [[Research]]
+* [[Documentation conventions]]
 
-**Working on the build**
+**Working on Falco**
+* [[Contributing]]
+* [[Build Setup]]
+<details><summary>six more</summary>
 
-- [Contributing](Contributing) — what a change is built, tested and released with
-- [Build Setup](Build-Setup) — the build wiring, and the index for the six pages behind it
-  <details><summary>the six</summary>
+* [[Dependency Management]]
+* [[Versioning and Releases]]
+* [[Publishing]]
+* [[Testing and Javadoc]]
+* [[Benchmarks and Demo]]
+* [[Architecture Rules]]
 
-  - [Dependency Management](Dependency-Management)
-  - [Versioning and Releases](Versioning-and-Releases)
-  - [Publishing](Publishing)
-  - [Testing and Javadoc](Testing-and-Javadoc)
-  - [Benchmarks and Demo](Benchmarks-and-Demo)
-  - [Architecture Rules](Architecture-Rules)
+</details>
 
-  </details>
+---
+[Repository](https://github.com/OneLiteFeatherNET/Falco) ·
+[Quick start](https://github.com/OneLiteFeatherNET/Falco#quick-start) ·
+[Issues](https://github.com/OneLiteFeatherNET/Falco/issues)

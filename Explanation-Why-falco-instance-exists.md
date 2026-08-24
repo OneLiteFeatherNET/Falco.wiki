@@ -7,7 +7,7 @@ answers those three questions from the sources, and it names the places where th
 "we do not know" or "this is worse".
 
 **Looking for how to use it rather than why it exists?**
-[Instances and Chunks](Instances-And-Chunks) is the usage page — builder, chunk loader, the light
+[Use FalcoInstance instead of InstanceContainer](How-to-Use-FalcoInstance-instead-of-InstanceContainer) is the usage page — builder, chunk loader, the light
 engine, lifecycle listeners and shared worlds, with examples that are compiled rather than typed
 into a page.
 
@@ -361,7 +361,7 @@ was being paid for.
 `FalcoChunk` allocates a section when something writes into it and builds a heightmap when something
 asks for one. Empty sections share a single flyweight. A fresh chunk retains **25 objects and
 840 bytes**, which is 87.7 % less — see
-[A chunk that allocates what it uses](Measured-Results#a-chunk-that-allocates-what-it-uses) for the
+[A chunk that allocates what it uses](Reference-Measured-results#a-chunk-that-allocates-what-it-uses) for the
 full table and for what a *filled* chunk does and does not save. That last part matters more than the
 headline: a chunk whose sections all hold blocks saves 104 bytes and nothing else. The flyweight pays
 for sections that hold nothing, and a full chunk has none.
@@ -376,7 +376,7 @@ The distinction is worth keeping sharp, because the two are easy to conflate:
 
 | Claim | Instrument | Status |
 | --- | --- | --- |
-| A chunk retains fewer objects and fewer bytes | jol 0.17, object graph walked and counted | **Measured**, deterministic, see [A chunk that allocates what it uses](Measured-Results#a-chunk-that-allocates-what-it-uses) |
+| A chunk retains fewer objects and fewer bytes | jol 0.17, object graph walked and counted | **Measured**, deterministic, see [A chunk that allocates what it uses](Reference-Measured-results#a-chunk-that-allocates-what-it-uses) |
 | Most sections of a generated world are empty | a census over 441 finished chunks | **Measured**, deterministic, 62.24 % |
 | Anything happens *faster* | a timer | **Not measured.** `falco-benchmarks` has a JMH suite for the Anvil loader and the light engine; the instance benchmarks it has since gained have never been run as a baseline on an idle machine, so no timing figure from them is quotable and none is quoted |
 

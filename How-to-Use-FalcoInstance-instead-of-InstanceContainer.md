@@ -1,54 +1,14 @@
-# Instances and chunks
+# Use FalcoInstance instead of InstanceContainer
 
-`falco-instance` is the third module. It provides an `Instance` that unloads its chunks when it is
-unregistered, a `Chunk` that allocates its sections when something writes into them, and a
-`SharedInstance` that keeps its settings to itself instead of writing them into the container every
-other view is looking at.
+Build an instance that unloads the chunks it loaded when it is unregistered, and whose chunks
+allocate their sections on demand.
 
-This page is how to use it. **Why it exists** — the chunk leak that is the whole argument for it, and
-what it deliberately refuses to do — is
-[Rationale: Instances and Chunks](Rationale-Instances-And-Chunks), and it is worth reading before
-depending on the module.
+**Before you start:** `falco-instance` on the classpath ([[How-to Add Falco to your build]]). Keep
+using `InstanceContainer` if you need `SharedInstance` views onto this world, or if you rely on any
+of the four Minestom sites that branch on `instanceof InstanceContainer` — see
+[[Explanation Why falco-instance exists]].
 
-## Contents
-
-- [When this is worth using](#when-this-is-worth-using)
-- [Usage](#usage)
-  - [The shortest form](#the-shortest-form)
-  - [With a chunk loader](#with-a-chunk-loader)
-  - [With the light engine](#with-the-light-engine)
-  - [Watching the lifecycle](#watching-the-lifecycle)
-  - [Shared worlds](#shared-worlds)
-- [What the chunk does differently](#what-the-chunk-does-differently)
-- [Limits](#limits)
-- [Sources](#sources)
-
-## When this is worth using
-
-Take it if any of these apply:
-
-- **You unregister worlds while the server runs.** `InstanceManager#unregisterInstance` unloads
-  chunks only for an `InstanceContainer`; every chunk, tick partition and entity of any other
-  instance is left behind. This is the reason the module exists.
-- **You want the light engine to keep a chunk up to date without a listener of your own.**
-  `ChunkLightScheduler#supplier()` produces `FalcoChunk`s, and since `1.0.0` those carry Falco's
-  light *and* Falco's lifecycle on one class. Before `1.0.0` this combination did not work at all.
-- **Empty sections cost you.** A chunk that allocates its sections on demand retains 25 objects and
-  840 bytes where Minestom's retains 192 and 6 848, and on a generated overworld 62.24 % of sections
-  hold nothing. The tables and what they do *not* say are in
-  [Counted](Measured-Results#counted).
-
-Keep using `InstanceContainer` if you need `SharedInstance` views onto the world you are building —
-see [Shared worlds](#shared-worlds) for what is and is not possible — or if you are relying on any of
-the four Minestom sites that branch on `instanceof InstanceContainer`.
-
-**No speed claim.** Nothing here is faster, no benchmark in this repository says it is, and the
-memory figures above are counts rather than timings. The distinction is spelled out in
-[No speed gain is claimed](Rationale-Instances-And-Chunks#no-speed-gain-is-claimed).
-
-## Usage
-
-### The shortest form
+## The shortest form
 
 ```java
 FalcoInstance instance = FalcoInstance.builder(DimensionType.OVERWORLD)
@@ -62,7 +22,7 @@ without anybody changing it underneath.
 The constructors are public as well if a builder is not what you want:
 `new FalcoInstance(UUID.randomUUID(), DimensionType.OVERWORLD)`.
 
-### With a chunk loader
+## With a chunk loader
 
 ```java
 FalcoAnvilLoader loader = new FalcoAnvilLoader(Path.of("worlds", "lobby"), DimensionType.OVERWORLD.key());
@@ -84,7 +44,7 @@ part that is easy to get wrong by hand, because a loader closed before the save 
 If you register by hand instead, `shutdown(InstanceManager)` does the same work and
 `unregister(InstanceManager)` unregisters without saving.
 
-### With the light engine
+## With the light engine
 
 This is the combination that did not work before `1.0.0`:
 
@@ -105,9 +65,9 @@ changes, loads and ticks to the scheduler, and the scheduler lights the touched 
 them. You write no listener.
 
 `falco-light` declares `falco-instance` as `compileOnly`, so adding the light module does not bring
-this one with it — declare both, or use the BOM. See [Installation](Installation).
+this one with it — declare both, or use the BOM. See [Add Falco to your build](How-to-Add-Falco-to-your-build).
 
-### Watching the lifecycle
+## Watching the lifecycle
 
 **Minestom's own events still fire, and for most application code they are the right thing.**
 `FalcoInstance` dispatches `InstanceChunkLoadEvent` and `InstanceChunkUnloadEvent`, and the block
@@ -169,7 +129,7 @@ Two things to know before you write one:
   chunk sees it. That is deliberate: a chunk whose listener failed is not a chunk anybody should be
   handed.
 
-### Shared worlds
+## Shared worlds
 
 A `FalcoInstance` **cannot** back a shared instance, and this has not changed: `SharedInstance` takes
 an `InstanceContainer` and nothing else, so the attempt does not compile. What `FalcoSharedInstance`
@@ -197,17 +157,14 @@ What it does not change is who owns the blocks: `setBlock` reaches the container
 every write on its own monitor. A world that needs Falco's write path uses `FalcoInstance` and gives
 up sharing.
 
-## What the chunk does differently
 
-`FalcoChunk extends Chunk` and holds a `BlockStorage`. Sections are created on the first write into
-them; every section that holds nothing shares one instance.
+## Read a chunk without materialising its sections
 
-That has one consequence you can trip over. **`getSections()` and `getSection(int)` materialise
-every section they hand back**, because Minestom's contract lets a caller write into the result. On a
-lazy chunk that turns a read into 24 allocations. `Heightmap#getHeight` does the same for the
-sections it descends through.
+`getSections()` and `getSection(int)` materialise every section they hand back, because Minestom's
+contract lets a caller write into the result. On a lazy chunk that turns a read into 24 allocations.
+`Heightmap#getHeight` does the same for the sections it descends through.
 
-If you only want to look, `BlockStorage` has read-only counterparts:
+Reach the storage with `chunk.storage()` and use the read-only counterparts:
 
 | To read | Use | Not |
 | --- | --- | --- |
@@ -216,29 +173,18 @@ If you only want to look, `BlockStorage` has read-only counterparts:
 | how many exist | `materialisedSections()` | — |
 | whether one is still the shared empty | `shared(int)` | — |
 
-Reaching the storage of a chunk is `chunk.storage()`. The counts per operation — a `setBlock` at
-y = 64 materialises ten sections, all of them the heightmap descent rather than the write — are in
-[Counted](Measured-Results#counted).
+## Check it worked
 
-## Limits
+`InstanceManager#unregisterInstance` leaves no chunks, tick partitions or entities behind — the
+behaviour `InstanceContainer` has and every other instance type does not. `materialisedSections()`
+stays well below 24 on a chunk with empty sky.
 
-- **No `SharedInstance` onto a `FalcoInstance`.** Structural, see above.
-- **Foreign chunk types are refused.** A `ChunkSupplier` producing anything but a `FalcoChunk` is
-  rejected with a message naming the cause, because such a chunk would be accepted everywhere except
-  the unload path and would then report itself as loaded forever.
-- **`FalcoChunk#tick` walks its tickable map without a lock.** A concurrent `setBlock` that rehashes
-  the map while the tick thread walks it can yield garbage or spin. Inherited rather than introduced
-  — `DynamicChunk` has the identical race — and Minestom's `Chunk#tick` contract says the method
-  "doesn't necessary have to be thread-safe". Open, and listed as such in
-  [Project Status](Project-Status#open).
-- **No throughput measurement exists.** Benchmark classes for the instance and the chunk are in
-  `falco-benchmarks`, but none has been run as a baseline, so there is no timing to quote.
+## If it does not work
 
-## Sources
+A `ChunkSupplier` producing anything but a `FalcoChunk` is rejected with a message naming the cause.
+That is deliberate: such a chunk would be accepted everywhere except the unload path and would then
+report itself as loaded forever.
 
-- [Rationale: Instances and Chunks](Rationale-Instances-And-Chunks) — why the module exists, the four
-  places a foreign instance behaves differently, and what it refuses to attempt
-- [Counted](Measured-Results#counted) — the object and byte figures quoted above, with what they do
-  not say
-- [Research: Instance Container](Research-Instance-Container) — the investigation that preceded it
-- [Project Status](Project-Status#instance) — the working record, including what is still open
+See also: [[Explanation Why falco-instance exists]] for the leak this closes and the four
+divergences · [[Reference Measured results]] for the object and byte counts ·
+[[Explanation Scope and non-goals]]
